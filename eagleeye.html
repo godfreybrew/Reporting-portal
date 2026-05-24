@@ -1,0 +1,3096 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EagleEye — rCOMSDEP Environmental Watch Platform</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;0,700;0,900;1,400;1,600&family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600;9..40,700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+<style>
+:root {
+  --green-dark:    #1A5C38;
+  --green-med:     #2E7D4F;
+  --green-light:   #E8F5ED;
+  --green-tint:    #F2FAF5;
+  --gold:          #C49A2B;
+  --gold-light:    #FFF8E1;
+  --slate:         #1E293B;
+  --slate-mid:     #475569;
+  --slate-light:   #94A3B8;
+  --danger:        #DC2626;
+  --danger-light:  #FEF2F2;
+  --amber:         #D97706;
+  --amber-light:   #FFFBEB;
+  --blue:          #1D4ED8;
+  --blue-light:    #EFF6FF;
+  --white:         #FFFFFF;
+  --surface:       #F8FAFC;
+  --border:        #E2E8F0;
+  --shadow-sm: 0 1px 3px rgba(0,0,0,0.08), 0 1px 2px rgba(0,0,0,0.06);
+  --shadow-md: 0 4px 6px rgba(0,0,0,0.07), 0 2px 4px rgba(0,0,0,0.06);
+  --shadow-lg: 0 10px 15px rgba(0,0,0,0.1), 0 4px 6px rgba(0,0,0,0.05);
+  --radius-sm: 6px;
+  --radius-md: 12px;
+  --radius-lg: 20px;
+  --radius-xl: 28px;
+}
+
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;font-family:'DM Sans',sans-serif;background:#0f1a13;overflow-x:hidden}
+body{display:flex;flex-direction:column}
+
+/* ===== ROLE SWITCHER ===== */
+#role-bar{
+  position:fixed;top:0;left:0;right:0;z-index:1000;
+  height:56px;background:var(--green-dark);
+  display:flex;align-items:center;justify-content:space-between;
+  padding:0 24px;border-bottom:1px solid rgba(255,255,255,0.1);
+  box-shadow:0 2px 12px rgba(0,0,0,0.3);
+}
+.role-bar-left{display:flex;align-items:center;gap:10px}
+.role-bar-logo{display:flex;align-items:center;gap:8px}
+.role-bar-logo span{font-family:'Playfair Display',serif;color:var(--gold);font-size:20px;font-weight:700;letter-spacing:0.5px}
+.role-toggle{display:flex;align-items:center;background:rgba(255,255,255,0.08);border-radius:30px;padding:4px;gap:2px}
+.role-btn{
+  padding:6px 18px;border-radius:24px;border:none;cursor:pointer;
+  font-family:'DM Sans',sans-serif;font-size:13px;font-weight:600;
+  transition:all 0.2s ease;color:rgba(255,255,255,0.7);background:transparent;
+  display:flex;align-items:center;gap:6px;
+}
+.role-btn.active{background:var(--white);color:var(--green-dark);box-shadow:var(--shadow-sm)}
+.role-btn:hover:not(.active){color:white;background:rgba(255,255,255,0.12)}
+.role-bar-right{font-family:'DM Sans',sans-serif;font-size:11px;color:rgba(255,255,255,0.5);text-align:right;line-height:1.4}
+.role-bar-right strong{color:rgba(255,255,255,0.75);display:block;font-size:12px}
+
+/* ===== SURFACES ===== */
+#main-wrap{margin-top:56px;min-height:calc(100vh - 56px);transition:opacity 0.2s ease}
+.surface{display:none;opacity:0;transition:opacity 0.2s ease}
+.surface.active{display:flex;opacity:1}
+
+/* ===== CITIZEN APP ===== */
+#citizen-surface{
+  justify-content:center;align-items:flex-start;
+  background:radial-gradient(ellipse at 30% 20%, #1a3d25 0%, #0d1f12 40%, #080f0a 100%);
+  min-height:calc(100vh - 56px);
+  padding:32px 16px 48px;
+}
+.phone-frame-wrap{position:relative;display:flex;justify-content:center}
+.phone-frame{
+  width:390px;height:844px;
+  background:#0a0e0b;
+  border-radius:44px;
+  border:10px solid #1c2620;
+  box-shadow:
+    0 0 0 1px #2a3d2e,
+    0 30px 80px rgba(0,0,0,0.7),
+    0 0 120px rgba(26,92,56,0.15),
+    inset 0 0 30px rgba(0,0,0,0.5);
+  overflow:hidden;position:relative;flex-shrink:0;
+}
+.phone-notch{
+  position:absolute;top:0;left:50%;transform:translateX(-50%);
+  width:120px;height:28px;background:#0a0e0b;
+  border-radius:0 0 20px 20px;z-index:100;
+}
+.phone-home-bar{
+  position:absolute;bottom:6px;left:50%;transform:translateX(-50%);
+  width:100px;height:4px;background:rgba(255,255,255,0.2);border-radius:4px;z-index:100;
+}
+.phone-screen{
+  width:100%;height:100%;background:#fff;
+  border-radius:34px;overflow:hidden;display:flex;flex-direction:column;
+  position:relative;
+}
+
+/* ===== CITIZEN STATUS BAR ===== */
+.citizen-status-bar{
+  background:var(--green-dark);height:44px;padding:0 20px;padding-top:6px;
+  display:flex;align-items:center;justify-content:space-between;flex-shrink:0;
+}
+.status-time{font-family:'DM Sans',sans-serif;font-size:15px;font-weight:700;color:white}
+.status-icons{display:flex;align-items:center;gap:6px;color:white}
+.status-icons svg{width:14px;height:14px}
+
+/* ===== CITIZEN TABS ===== */
+.citizen-tab-content{flex:1;overflow-y:auto;background:var(--surface)}
+.citizen-tab-content::-webkit-scrollbar{width:0}
+
+.citizen-bottom-nav{
+  height:72px;background:white;border-top:1px solid var(--border);
+  display:flex;align-items:center;justify-content:around;flex-shrink:0;
+  box-shadow:0 -2px 12px rgba(0,0,0,0.08);padding-bottom:8px;
+}
+.nav-tab{
+  flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;
+  cursor:pointer;padding:8px 2px 4px;position:relative;border:none;background:none;
+  transition:all 0.2s ease;
+}
+.nav-tab .nav-icon{font-size:20px;line-height:1;transition:transform 0.2s ease}
+.nav-tab .nav-label{font-size:9.5px;font-weight:500;color:var(--slate-light);transition:color 0.2s ease;letter-spacing:0.2px}
+.nav-tab.active .nav-label{color:var(--green-dark);font-weight:700}
+.nav-tab.active::after{
+  content:'';position:absolute;bottom:0;left:20%;right:20%;height:3px;
+  background:var(--gold);border-radius:3px 3px 0 0;
+}
+.nav-tab:active .nav-icon{transform:scale(0.9)}
+
+/* ===== TAB PANELS ===== */
+.tab-panel{display:none;opacity:0;height:100%;overflow-y:auto}
+.tab-panel::-webkit-scrollbar{width:0}
+.tab-panel.active{display:block;animation:fadeIn 0.2s ease forwards}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+
+/* ===== HOME TAB ===== */
+.header-card{
+  background:linear-gradient(145deg, var(--green-dark) 0%, #0f3d22 60%, #0a2515 100%);
+  padding:20px 20px 24px;position:relative;overflow:hidden;
+}
+.header-card::before{
+  content:'';position:absolute;inset:0;
+  background-image:url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ffffff' fill-opacity='0.03'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+  opacity:0.4;
+}
+.header-greeting{font-family:'Playfair Display',serif;font-size:24px;font-weight:600;color:white;margin-bottom:8px;position:relative}
+.header-location{display:flex;align-items:center;gap:4px;margin-bottom:12px;position:relative}
+.header-location span{font-size:12px;color:rgba(255,255,255,0.7)}
+.gold-chip{background:rgba(196,154,43,0.2);border:1px solid rgba(196,154,43,0.4);color:var(--gold);padding:3px 10px;border-radius:20px;font-size:12px;font-weight:600}
+.guardian-badge{
+  display:inline-flex;align-items:center;gap:6px;
+  background:linear-gradient(135deg, rgba(196,154,43,0.15), rgba(196,154,43,0.05));
+  border:1px solid rgba(196,154,43,0.35);
+  border-radius:20px;padding:6px 14px;
+  position:relative;overflow:hidden;
+}
+.guardian-badge::after{
+  content:'';position:absolute;inset:0;
+  background:linear-gradient(90deg, transparent 0%, rgba(196,154,43,0.15) 50%, transparent 100%);
+  animation:shimmer 2.5s infinite;
+}
+@keyframes shimmer{0%{transform:translateX(-100%)}100%{transform:translateX(100%)}}
+.guardian-badge span{font-size:12px;font-weight:700;color:var(--gold);position:relative;z-index:1}
+.header-stats{font-size:11px;color:rgba(255,255,255,0.5);margin-top:8px;position:relative}
+
+.emergency-btn{
+  margin:16px 16px 0;border-radius:14px;
+  background:linear-gradient(135deg, var(--gold) 0%, #a8841f 100%);
+  border:none;cursor:pointer;padding:0;overflow:hidden;width:calc(100% - 32px);
+  position:relative;box-shadow:0 4px 20px rgba(196,154,43,0.35);
+}
+.emergency-btn::before{
+  content:'';position:absolute;inset:0;border-radius:14px;
+  animation:pulse-ring 2s ease-in-out infinite;
+  box-shadow:0 0 0 0 rgba(196,154,43,0.5);
+}
+@keyframes pulse-ring{
+  0%{box-shadow:0 0 0 0 rgba(196,154,43,0.5)}
+  50%{box-shadow:0 0 0 12px rgba(196,154,43,0)}
+  100%{box-shadow:0 0 0 0 rgba(196,154,43,0)}
+}
+.emergency-inner{padding:18px 20px;text-align:center}
+.emergency-main{font-size:17px;font-weight:800;color:white;letter-spacing:0.5px;margin-bottom:4px}
+.emergency-sub{font-size:11px;color:rgba(255,255,255,0.75);letter-spacing:0.5px}
+
+.quick-stats{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin:16px 16px 0}
+.stat-card{
+  background:white;border-radius:var(--radius-md);padding:14px 10px;text-align:center;
+  box-shadow:var(--shadow-sm);
+}
+.stat-number{font-size:28px;font-weight:800;color:var(--green-dark);line-height:1}
+.stat-label{font-size:10px;color:var(--slate-light);margin-top:4px;font-weight:500}
+
+.section-header{
+  display:flex;justify-content:space-between;align-items:center;
+  padding:16px 16px 10px;
+}
+.section-title{font-family:'Playfair Display',serif;font-size:16px;font-weight:600;color:var(--slate)}
+.section-link{font-size:12px;color:var(--green-med);font-weight:600;cursor:pointer}
+
+.report-item{
+  background:white;margin:0 16px 8px;border-radius:var(--radius-md);
+  padding:12px 14px;box-shadow:var(--shadow-sm);
+  display:flex;align-items:center;gap:10px;cursor:pointer;
+  border-left:4px solid var(--border);transition:transform 0.15s,box-shadow 0.15s;
+}
+.report-item:active{transform:scale(0.98);box-shadow:none}
+.report-item.severity-high{border-left-color:var(--amber)}
+.report-item.severity-critical{border-left-color:var(--danger)}
+.report-item.severity-low{border-left-color:var(--green-med)}
+.report-item-main{flex:1}
+.report-item-id{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--slate-light);margin-bottom:3px}
+.report-item-location{font-size:13px;font-weight:600;color:var(--slate)}
+.report-chevron{color:var(--slate-light);font-size:16px}
+
+.notification-card{
+  margin:0 16px 16px;border-radius:var(--radius-md);
+  background:var(--amber-light);border-left:4px solid var(--amber);
+  padding:12px 14px;cursor:pointer;
+}
+.notification-text{font-size:13px;color:var(--slate);font-weight:500;margin-bottom:4px}
+.notification-meta{font-size:11px;color:var(--slate-light)}
+
+/* ===== STATUS PILLS ===== */
+.pill{display:inline-flex;align-items:center;padding:3px 10px;border-radius:20px;font-size:11px;font-weight:700;letter-spacing:0.3px;white-space:nowrap}
+.pill-escalated{background:#EFF6FF;color:var(--blue);border:1px solid #BFDBFE}
+.pill-critical{background:var(--danger-light);color:var(--danger);border:1px solid #FECACA}
+.pill-high{background:var(--amber-light);color:var(--amber);border:1px solid #FCD34D}
+.pill-medium{background:#FFF7ED;color:#EA580C;border:1px solid #FED7AA}
+.pill-low{background:var(--green-light);color:var(--green-dark);border:1px solid #A7F3D0}
+.pill-verified{background:var(--green-light);color:var(--green-dark);border:1px solid #86EFAC}
+.pill-received{background:var(--surface);color:var(--slate-mid);border:1px solid var(--border)}
+.pill-closed{background:#F1F5F9;color:var(--slate-mid);border:1px solid var(--border)}
+.pill-review{background:var(--amber-light);color:var(--amber);border:1px solid #FCD34D}
+
+/* ===== REPORT WIZARD ===== */
+.wizard-wrap{padding:16px}
+.step-indicator{display:flex;align-items:center;margin-bottom:20px;position:relative}
+.step-item{display:flex;flex-direction:column;align-items:center;flex:1;position:relative;z-index:1}
+.step-circle{
+  width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  font-size:13px;font-weight:700;transition:all 0.3s ease;
+  background:var(--border);color:var(--slate-light);border:2px solid var(--border);
+}
+.step-circle.active{background:var(--green-dark);color:white;border-color:var(--green-dark);box-shadow:0 0 0 4px var(--green-light)}
+.step-circle.complete{background:var(--green-med);color:white;border-color:var(--green-med)}
+.step-label{font-size:10px;color:var(--slate-light);margin-top:4px;font-weight:500}
+.step-label.active{color:var(--green-dark);font-weight:700}
+.step-line{
+  position:absolute;top:16px;left:calc(50% + 16px);right:calc(-50% + 16px);
+  height:2px;background:var(--border);z-index:0;
+}
+.step-line.complete{background:var(--green-med)}
+
+.wizard-step{display:none}
+.wizard-step.active{display:block}
+
+.form-label{font-size:13px;font-weight:700;color:var(--slate);margin-bottom:8px;display:block}
+.violation-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px}
+.violation-chip{
+  padding:10px 8px;border-radius:10px;border:2px solid var(--border);
+  cursor:pointer;text-align:center;font-size:12px;font-weight:600;
+  color:var(--slate-mid);background:white;transition:all 0.2s ease;
+}
+.violation-chip:active{transform:scale(0.97)}
+.violation-chip.selected{background:var(--green-light);border-color:var(--green-dark);color:var(--green-dark)}
+.violation-chip .chip-icon{font-size:20px;margin-bottom:4px;display:block}
+
+.media-zone{
+  border:2px dashed var(--border);border-radius:14px;height:200px;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  cursor:pointer;transition:all 0.3s ease;background:var(--surface);
+  margin-bottom:16px;overflow:hidden;position:relative;
+}
+.media-zone.captured{border-color:var(--green-med);border-style:solid;background:var(--green-tint)}
+.media-zone-icon{color:var(--slate-light);margin-bottom:8px;display:flex;gap:12px}
+.media-zone-text{font-size:13px;font-weight:600;color:var(--slate-mid)}
+.media-zone-sub{font-size:11px;color:var(--slate-light);margin-top:4px}
+
+/* Mining scene SVG placeholder */
+.mining-scene{width:100%;height:100%;position:relative}
+
+.hash-progress-wrap{position:absolute;bottom:0;left:0;right:0;background:rgba(0,0,0,0.7);padding:10px 14px}
+.hash-progress-bar{height:4px;background:rgba(255,255,255,0.2);border-radius:4px;overflow:hidden;margin-bottom:6px}
+.hash-progress-fill{height:100%;background:var(--green-med);border-radius:4px;animation:hashFill 1.8s ease forwards}
+@keyframes hashFill{from{width:0}to{width:100%}}
+.hash-progress-label{font-size:11px;color:rgba(255,255,255,0.8);font-family:'DM Sans',sans-serif}
+
+.hash-badge{
+  display:inline-flex;align-items:center;gap:6px;
+  background:var(--green-light);border:1px solid var(--green-med);
+  border-radius:20px;padding:5px 12px;margin-top:8px;
+}
+.hash-badge span{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--green-dark);font-weight:600}
+
+.form-textarea{
+  width:100%;padding:10px 12px;border:1.5px solid var(--border);border-radius:10px;
+  font-family:'DM Sans',sans-serif;font-size:13px;color:var(--slate);
+  resize:none;outline:none;transition:border-color 0.2s;background:white;
+}
+.form-textarea:focus{border-color:var(--green-med)}
+
+.btn-primary{
+  width:100%;padding:16px;border-radius:12px;border:none;cursor:pointer;
+  font-family:'DM Sans',sans-serif;font-size:15px;font-weight:700;
+  background:var(--green-dark);color:white;transition:all 0.2s ease;
+  margin-top:12px;
+}
+.btn-primary:hover{background:var(--green-med)}
+.btn-primary:disabled{background:var(--border);color:var(--slate-light);cursor:not-allowed}
+.btn-primary.gold-btn{background:linear-gradient(135deg, var(--gold), #a8841f)}
+
+/* GPS CARD */
+.gps-card{
+  background:var(--green-tint);border:1px solid #c6e8d3;border-radius:14px;
+  padding:16px;margin-bottom:14px;
+}
+.gps-header{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.gps-pulse{position:relative;width:32px;height:32px;flex-shrink:0}
+.gps-dot{width:12px;height:12px;background:var(--green-med);border-radius:50%;position:absolute;top:10px;left:10px}
+.gps-ring{
+  position:absolute;inset:0;border:2px solid var(--green-med);border-radius:50%;
+  animation:gpsRing 1.5s ease-in-out infinite;opacity:0;
+}
+.gps-ring:nth-child(2){animation-delay:0.5s}
+.gps-ring:nth-child(3){animation-delay:1s}
+@keyframes gpsRing{0%{transform:scale(0.5);opacity:0.8}100%{transform:scale(1.5);opacity:0}}
+.coords{font-family:'JetBrains Mono',monospace;font-size:13px;font-weight:600;color:var(--slate)}
+.accuracy-badge{background:var(--green-light);color:var(--green-dark);font-size:11px;font-weight:700;padding:2px 8px;border-radius:10px;display:inline-block;margin-top:4px}
+.timestamp-text{font-size:11px;color:var(--slate-mid);margin-top:4px}
+
+#map-step2{height:160px;border-radius:10px;overflow:hidden;border:1px solid var(--border);margin:12px 0}
+
+.anon-toggle-card{
+  background:var(--green-tint);border:1px solid #c6e8d3;border-radius:14px;
+  padding:14px;margin:12px 0;transition:all 0.3s ease;
+}
+.anon-toggle-card.off{background:var(--amber-light);border-color:#FCD34D}
+.toggle-row{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.toggle-label{font-size:14px;font-weight:700;color:var(--slate);display:flex;align-items:center;gap:6px}
+.toggle-switch{
+  width:48px;height:28px;background:var(--green-med);border-radius:14px;
+  position:relative;cursor:pointer;transition:background 0.3s ease;border:none;
+}
+.toggle-switch.off{background:var(--slate-light)}
+.toggle-thumb{
+  width:22px;height:22px;background:white;border-radius:50%;
+  position:absolute;top:3px;right:3px;
+  box-shadow:0 1px 4px rgba(0,0,0,0.2);transition:transform 0.3s ease;
+}
+.toggle-switch.off .toggle-thumb{transform:translateX(-20px)}
+.anon-text{font-size:11px;color:var(--slate-mid);line-height:1.4}
+
+.phone-input-wrap{display:flex;gap:8px;margin-top:8px}
+.phone-prefix{
+  padding:10px 12px;background:var(--border);border-radius:10px;
+  font-size:13px;font-weight:700;color:var(--slate);flex-shrink:0;
+}
+.phone-input{
+  flex:1;padding:10px 12px;border:1.5px solid var(--border);border-radius:10px;
+  font-family:'DM Sans',sans-serif;font-size:13px;outline:none;
+}
+
+/* STEP 3 */
+.review-card{
+  background:white;border-radius:14px;padding:16px;border:1px solid var(--border);
+  margin-bottom:12px;
+}
+.review-title{font-size:12px;font-weight:700;color:var(--slate-light);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:10px}
+.review-row{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px;gap:12px}
+.review-key{font-size:12px;color:var(--slate-light);font-weight:500;white-space:nowrap}
+.review-val{font-size:12px;color:var(--slate);font-weight:600;text-align:right}
+.hash-line{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--green-dark);background:var(--green-tint);padding:6px 10px;border-radius:6px;margin-top:6px;display:flex;justify-content:space-between;align-items:center}
+
+.legal-card{
+  background:var(--amber-light);border-left:4px solid var(--amber);border-radius:10px;
+  padding:12px;margin-bottom:12px;
+}
+.legal-text{font-size:11px;color:var(--slate-mid);line-height:1.5;margin-bottom:8px}
+.legal-checkbox-row{display:flex;align-items:flex-start;gap:8px;cursor:pointer}
+.legal-checkbox-row input{width:16px;height:16px;accent-color:var(--green-dark);margin-top:1px;flex-shrink:0}
+.legal-checkbox-label{font-size:12px;font-weight:600;color:var(--slate)}
+
+/* SUBMIT ANIMATIONS */
+.submit-phases{display:flex;flex-direction:column;gap:8px;padding:12px 0}
+.submit-phase{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--slate-mid)}
+.submit-phase.active{color:var(--green-dark);font-weight:600}
+.submit-spinner{width:16px;height:16px;border:2px solid var(--green-light);border-top-color:var(--green-dark);border-radius:50%;animation:spin 0.8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.progress-bar-fill{height:4px;border-radius:4px;background:var(--green-dark);animation:fillBar 0.8s ease forwards}
+@keyframes fillBar{from{width:0}to{width:100%}}
+
+/* SUCCESS STATE */
+.success-overlay{
+  position:absolute;inset:0;background:var(--green-dark);z-index:50;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  padding:32px 24px;transform:translateY(100%);transition:transform 0.4s ease;
+}
+.success-overlay.show{transform:translateY(0)}
+.success-checkmark{width:80px;height:80px;margin-bottom:24px}
+.success-title{font-family:'Playfair Display',serif;font-size:28px;font-weight:700;color:white;margin-bottom:8px}
+.success-ref{font-family:'JetBrains Mono',monospace;font-size:32px;font-weight:600;color:var(--gold);margin-bottom:16px}
+.success-note{font-size:13px;color:rgba(255,255,255,0.75);text-align:center;margin-bottom:6px;line-height:1.5}
+.success-btns{display:flex;flex-direction:column;gap:10px;width:100%;margin-top:24px}
+.btn-success-primary{
+  background:rgba(255,255,255,0.15);border:1.5px solid rgba(255,255,255,0.3);
+  color:white;border-radius:12px;padding:14px;font-family:'DM Sans',sans-serif;
+  font-size:14px;font-weight:700;cursor:pointer;text-align:center;
+}
+.btn-success-secondary{
+  background:transparent;border:1.5px solid rgba(255,255,255,0.3);
+  color:rgba(255,255,255,0.7);border-radius:12px;padding:12px;
+  font-family:'DM Sans',sans-serif;font-size:14px;cursor:pointer;text-align:center;
+}
+
+/* CONFETTI */
+.confetti-container{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:51}
+.confetti-dot{
+  position:absolute;width:8px;height:8px;border-radius:50%;
+  animation:confettiFly 1.2s ease forwards;
+}
+@keyframes confettiFly{
+  0%{transform:translate(0,0) scale(1);opacity:1}
+  100%{transform:translate(var(--tx),var(--ty)) scale(0.3);opacity:0}
+}
+
+/* MY REPORTS TAB */
+.reports-search-bar{
+  display:flex;align-items:center;gap:8px;margin:12px 16px;
+  background:white;border:1.5px solid var(--border);border-radius:10px;padding:8px 12px;
+}
+.reports-search-bar input{flex:1;border:none;outline:none;font-family:'DM Sans',sans-serif;font-size:13px;color:var(--slate)}
+.status-filter-row{display:flex;gap:8px;overflow-x:auto;padding:0 16px 12px;scrollbar-width:none}
+.status-filter-row::-webkit-scrollbar{display:none}
+.filter-chip{
+  padding:6px 14px;border-radius:20px;white-space:nowrap;cursor:pointer;
+  font-size:12px;font-weight:600;background:white;border:1.5px solid var(--border);
+  color:var(--slate-mid);flex-shrink:0;transition:all 0.2s;
+}
+.filter-chip.active{background:var(--green-dark);color:white;border-color:var(--green-dark)}
+
+.report-card{
+  background:white;margin:0 16px 10px;border-radius:var(--radius-md);
+  box-shadow:var(--shadow-sm);overflow:hidden;
+  border:1px solid var(--border);cursor:pointer;
+}
+.report-card-header{display:flex;justify-content:space-between;align-items:center;padding:12px 14px 8px}
+.report-card-id{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--slate-light)}
+.report-card-date{font-size:11px;color:var(--slate-light)}
+.report-card-body{padding:0 14px 12px}
+.report-card-location{font-size:14px;font-weight:700;color:var(--slate);margin-bottom:6px}
+.chips-row{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px}
+.type-chip{font-size:10px;background:var(--green-light);color:var(--green-dark);padding:2px 8px;border-radius:10px;font-weight:600}
+.report-card-footer{display:flex;justify-content:space-between;align-items:center}
+
+/* STATUS TIMELINE */
+.timeline-detail{
+  background:var(--surface);padding:14px;border-top:1px solid var(--border);
+  display:none;
+}
+.timeline-detail.open{display:block}
+.timeline-item{display:flex;gap:10px;margin-bottom:12px}
+.timeline-dot{width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:1px;font-size:11px}
+.timeline-dot.complete{background:var(--green-med);color:white}
+.timeline-dot.pending-pulse{background:var(--amber-light);border:2px solid var(--amber);animation:pendingPulse 1.5s ease-in-out infinite}
+@keyframes pendingPulse{0%,100%{box-shadow:0 0 0 0 rgba(217,119,6,0.3)}50%{box-shadow:0 0 0 6px rgba(217,119,6,0)}}
+.timeline-dot.grey{background:var(--border)}
+.timeline-text{font-size:12px;color:var(--slate);font-weight:600}
+.timeline-sub{font-size:11px;color:var(--slate-light);margin-top:2px}
+.timeline-line{width:2px;background:var(--border);margin-left:10px;height:12px}
+
+.hash-cert{
+  background:var(--green-tint);border:1px solid #c6e8d3;border-radius:10px;
+  padding:10px 12px;margin-top:8px;
+}
+.hash-cert-row{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.hash-cert-label{font-size:11px;color:var(--slate-light);font-weight:600}
+.hash-cert-val{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--green-dark)}
+.verified-badge{display:flex;align-items:center;gap:4px;background:var(--green-light);color:var(--green-dark);font-size:11px;font-weight:700;padding:3px 8px;border-radius:10px}
+
+/* GUARDIAN TAB */
+.guardian-hero{
+  background:linear-gradient(145deg, var(--green-dark) 0%, #0f3d22 100%);
+  padding:24px 20px;text-align:center;
+}
+.guardian-counter{
+  font-size:64px;font-weight:800;color:white;line-height:1;
+  font-family:'DM Sans',sans-serif;
+}
+.guardian-pts-label{font-size:14px;color:rgba(255,255,255,0.6);margin-top:4px;letter-spacing:1px;text-transform:uppercase}
+.progress-wrap{margin:16px 0 8px}
+.progress-bar-bg{height:8px;background:rgba(255,255,255,0.15);border-radius:4px;overflow:hidden}
+.progress-bar-gold{height:100%;background:var(--gold);border-radius:4px;animation:progressFill 1s 0.5s ease both}
+@keyframes progressFill{from{width:0}to{width:var(--pct)}}
+.progress-label{font-size:11px;color:rgba(255,255,255,0.6);margin-top:6px;text-align:center}
+
+.rank-tiers{display:flex;gap:10px;overflow-x:auto;padding:16px;scrollbar-width:none}
+.rank-tiers::-webkit-scrollbar{display:none}
+.rank-card{
+  background:white;border-radius:14px;padding:14px;min-width:130px;flex-shrink:0;
+  border:2px solid var(--border);transition:all 0.2s;text-align:center;
+  box-shadow:var(--shadow-sm);
+}
+.rank-card.current{border-color:var(--green-dark);background:var(--green-tint)}
+.rank-card.locked{opacity:0.5}
+.rank-icon{font-size:28px;margin-bottom:6px}
+.rank-name{font-size:12px;font-weight:800;color:var(--slate);margin-bottom:3px}
+.rank-range{font-size:10px;color:var(--slate-light)}
+.rank-benefit{font-size:10px;color:var(--slate-mid);margin-top:5px;font-style:italic}
+
+.points-breakdown{margin:0 16px 16px;background:white;border-radius:14px;border:1px solid var(--border);overflow:hidden}
+.points-breakdown-header{
+  padding:12px 14px;display:flex;justify-content:space-between;align-items:center;cursor:pointer;
+  border-bottom:1px solid var(--border);
+}
+.points-breakdown-title{font-size:14px;font-weight:700;color:var(--slate)}
+.points-item{padding:10px 14px;display:flex;justify-content:space-between;border-bottom:1px solid var(--surface)}
+.points-item:last-child{border-bottom:none}
+.points-action{font-size:12px;color:var(--slate-mid)}
+.points-val{font-size:13px;font-weight:800}
+.points-val.positive{color:var(--green-dark)}
+.points-val.negative{color:var(--danger)}
+
+.leaderboard{margin:0 16px 16px}
+.leaderboard-title{font-family:'Playfair Display',serif;font-size:15px;font-weight:600;color:var(--slate);margin-bottom:10px}
+.lb-row{
+  display:flex;align-items:center;gap:10px;padding:10px 12px;
+  background:white;border-radius:10px;margin-bottom:6px;
+  border-left:4px solid var(--border);box-shadow:var(--shadow-sm);
+}
+.lb-row.you{background:var(--green-tint);border-left-color:var(--green-dark)}
+.lb-row.gold-row{border-left-color:var(--gold)}
+.lb-row.silver-row{border-left-color:#94A3B8}
+.lb-row.bronze-row{border-left-color:#B45309}
+.lb-rank{font-size:16px;font-weight:800;color:var(--slate-light);width:20px}
+.lb-name{flex:1;font-size:13px;font-weight:600;color:var(--slate)}
+.lb-pts{font-size:13px;font-weight:800;color:var(--green-dark)}
+
+.national-stats{
+  margin:0 16px 24px;background:var(--green-dark);border-radius:14px;
+  padding:16px;
+}
+.national-stats-title{font-size:12px;color:rgba(255,255,255,0.5);margin-bottom:8px;text-transform:uppercase;letter-spacing:0.5px}
+.national-stats-main{font-size:15px;font-weight:700;color:white;margin-bottom:6px}
+.national-stats-sub{font-size:12px;color:rgba(255,255,255,0.6)}
+
+/* LEARN TAB */
+.learn-header{background:var(--green-dark);padding:20px;position:relative}
+.learn-title{font-family:'Playfair Display',serif;font-size:22px;font-weight:700;color:white;margin-bottom:10px}
+.lang-pills{display:flex;gap:6px;margin-bottom:12px}
+.lang-pill{
+  padding:4px 12px;border-radius:20px;font-size:12px;font-weight:700;cursor:pointer;
+  border:1px solid rgba(255,255,255,0.3);color:rgba(255,255,255,0.6);background:transparent;
+  transition:all 0.2s;
+}
+.lang-pill.active{background:white;color:var(--green-dark)}
+.learn-progress-wrap{background:rgba(255,255,255,0.1);border-radius:10px;padding:10px 12px}
+.learn-progress-bar{height:6px;background:rgba(255,255,255,0.15);border-radius:3px;overflow:hidden;margin-top:6px}
+.learn-progress-fill{height:100%;background:var(--gold);border-radius:3px;width:37.5%}
+.learn-progress-label{font-size:11px;color:rgba(255,255,255,0.6)}
+
+.module-card{
+  background:white;margin:0 16px 10px;border-radius:var(--radius-md);
+  padding:14px;box-shadow:var(--shadow-sm);border:1px solid var(--border);
+  cursor:pointer;transition:all 0.2s;position:relative;overflow:hidden;
+}
+.module-card:active{transform:scale(0.99)}
+.module-card.in-progress{border:2px solid var(--gold);box-shadow:0 0 0 4px rgba(196,154,43,0.1)}
+.module-card.in-progress::before{
+  content:'';position:absolute;inset:0;
+  background:linear-gradient(90deg,transparent,rgba(196,154,43,0.05),transparent);
+  animation:glowSweep 2s ease-in-out infinite;
+}
+@keyframes glowSweep{0%{transform:translateX(-100%)}100%{transform:translateX(100%)}}
+.module-card.locked{opacity:0.5;cursor:default}
+.module-card-header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:6px}
+.module-title{font-size:14px;font-weight:700;color:var(--slate)}
+.module-meta{display:flex;gap:8px;align-items:center;margin-top:4px}
+.module-tag{font-size:10px;background:var(--surface);color:var(--slate-mid);padding:2px 8px;border-radius:10px;font-weight:600}
+.module-time{font-size:10px;color:var(--slate-light)}
+.module-progress{height:4px;background:var(--border);border-radius:2px;margin-top:8px;overflow:hidden}
+.module-progress-fill{height:100%;background:var(--gold);border-radius:2px}
+.module-badge-complete{background:var(--green-light);color:var(--green-dark);font-size:10px;font-weight:700;padding:3px 8px;border-radius:10px;white-space:nowrap}
+.module-badge-progress{background:var(--gold-light);color:var(--gold);font-size:10px;font-weight:700;padding:3px 8px;border-radius:10px;white-space:nowrap}
+.lock-icon{font-size:16px;color:var(--slate-light)}
+
+/* VIDEO MODAL */
+.modal-overlay{
+  position:fixed;inset:0;background:rgba(0,0,0,0.6);backdrop-filter:blur(4px);
+  z-index:2000;display:flex;align-items:center;justify-content:center;
+  opacity:0;pointer-events:none;transition:opacity 0.2s ease;
+}
+.modal-overlay.open{opacity:1;pointer-events:all}
+.modal-card{
+  background:white;border-radius:18px;width:min(480px,calc(100vw - 32px));
+  max-height:90vh;overflow-y:auto;box-shadow:0 24px 60px rgba(0,0,0,0.3);
+  transform:scale(0.95);transition:transform 0.2s ease;
+}
+.modal-overlay.open .modal-card{transform:scale(1)}
+.modal-header{
+  display:flex;justify-content:space-between;align-items:center;
+  padding:16px 20px;border-bottom:1px solid var(--border);
+}
+.modal-title{font-size:15px;font-weight:700;color:var(--slate)}
+.modal-close{background:var(--surface);border:none;cursor:pointer;width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:16px;color:var(--slate-mid)}
+.video-player{
+  width:100%;aspect-ratio:16/9;background:#0a0a0a;position:relative;
+  display:flex;align-items:center;justify-content:center;cursor:pointer;
+}
+.play-btn{
+  width:56px;height:56px;background:rgba(255,255,255,0.9);border-radius:50%;
+  display:flex;align-items:center;justify-content:center;font-size:22px;
+  transition:transform 0.2s;
+}
+.play-btn:hover{transform:scale(1.1)}
+.video-scrubber{padding:10px 20px;display:flex;align-items:center;gap:10px}
+.scrubber-bar{flex:1;height:4px;background:var(--border);border-radius:2px;position:relative;cursor:pointer}
+.scrubber-fill{height:100%;background:var(--green-dark);border-radius:2px;transition:width 1s ease;width:40%}
+.scrubber-time{font-size:11px;font-family:'JetBrains Mono',monospace;color:var(--slate-light)}
+.modal-body{padding:16px 20px}
+.takeaway-list li{font-size:13px;color:var(--slate-mid);margin-bottom:6px;line-height:1.5}
+.btn-mark-complete{
+  width:100%;padding:14px;background:var(--green-dark);color:white;
+  border:none;border-radius:10px;font-family:'DM Sans',sans-serif;font-size:14px;
+  font-weight:700;cursor:pointer;margin-top:12px;transition:background 0.2s;
+}
+.btn-mark-complete:hover{background:var(--green-med)}
+
+/* ===== ADMIN DASHBOARD ===== */
+#admin-surface{
+  background:var(--surface);min-height:calc(100vh - 56px);
+  display:flex;flex-direction:column;
+}
+.admin-header{
+  position:sticky;top:56px;z-index:200;height:60px;
+  background:var(--green-dark);
+  display:flex;align-items:center;justify-content:space-between;
+  padding:0 24px;box-shadow:0 2px 8px rgba(0,0,0,0.2);
+}
+.admin-header-left{display:flex;align-items:center;gap:10px}
+.admin-wordmark{font-family:'DM Sans',sans-serif;font-size:16px;font-weight:700;color:white;letter-spacing:0.3px}
+.admin-header-center{font-size:13px;color:rgba(255,255,255,0.75);display:flex;align-items:center;gap:8px}
+.admin-live-dot{width:6px;height:6px;background:#4ade80;border-radius:50%;animation:livePulse 1.5s ease-in-out infinite}
+@keyframes livePulse{0%,100%{opacity:1}50%{opacity:0.4}}
+.admin-header-right{display:flex;align-items:center;gap:14px}
+.admin-avatar{
+  width:32px;height:32px;background:var(--green-med);border-radius:50%;
+  display:flex;align-items:center;justify-content:center;
+  font-size:12px;font-weight:800;color:white;
+}
+.admin-user-label{font-size:12px;color:rgba(255,255,255,0.75)}
+.admin-bell{position:relative;cursor:pointer;color:rgba(255,255,255,0.75)}
+.admin-bell-badge{
+  position:absolute;top:-4px;right:-4px;width:16px;height:16px;
+  background:var(--danger);border-radius:50%;font-size:9px;font-weight:800;
+  color:white;display:flex;align-items:center;justify-content:center;
+}
+
+.admin-body{display:flex;flex:1;overflow:hidden}
+.admin-sidebar{
+  width:240px;background:white;border-right:1px solid var(--border);
+  flex-shrink:0;display:flex;flex-direction:column;
+  position:sticky;top:116px;height:calc(100vh - 116px);overflow-y:auto;
+}
+.admin-sidebar::-webkit-scrollbar{width:0}
+.sidebar-nav{padding:12px 0;flex:1}
+.sidebar-item{
+  display:flex;align-items:center;gap:10px;padding:10px 18px;cursor:pointer;
+  font-size:13px;font-weight:500;color:var(--slate-mid);
+  border-left:4px solid transparent;transition:all 0.15s;
+  border:none;background:none;width:100%;text-align:left;
+}
+.sidebar-item:hover{background:var(--green-tint);color:var(--green-dark)}
+.sidebar-item.active{
+  background:var(--green-tint);color:var(--green-dark);font-weight:700;
+  border-left:4px solid var(--green-dark);
+}
+.sidebar-item svg{width:16px;height:16px;flex-shrink:0}
+.sidebar-divider{height:1px;background:var(--border);margin:8px 0}
+.sidebar-footer{padding:16px;border-top:1px solid var(--border)}
+.sidebar-footer-label{font-size:10px;color:var(--slate-light);line-height:1.6;font-weight:600}
+
+.admin-main{flex:1;overflow-y:auto;overflow-x:hidden}
+.admin-main::-webkit-scrollbar{width:6px}
+.admin-main::-webkit-scrollbar-track{background:var(--surface)}
+.admin-main::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+
+.admin-view{display:none;padding:24px;animation:fadeIn 0.2s ease}
+.admin-view.active{display:block}
+
+/* ALERT BANNER */
+.alert-banner{
+  background:var(--amber-light);border:1px solid #FCD34D;border-radius:10px;
+  padding:12px 16px;display:flex;align-items:center;justify-content:space-between;
+  margin-bottom:20px;animation:slideDown 0.3s ease;
+}
+@keyframes slideDown{from{transform:translateY(-10px);opacity:0}to{transform:translateY(0);opacity:1}}
+.alert-banner-text{font-size:13px;font-weight:600;color:var(--amber);display:flex;align-items:center;gap:8px}
+.alert-banner-right{display:flex;align-items:center;gap:12px}
+.alert-link{font-size:12px;color:var(--amber);font-weight:700;cursor:pointer;text-decoration:underline}
+.alert-dismiss{background:none;border:none;cursor:pointer;color:var(--slate-mid);font-size:16px;padding:0}
+
+/* KPI CARDS */
+.kpi-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:24px}
+.kpi-card{
+  background:white;border-radius:var(--radius-md);padding:18px;
+  box-shadow:var(--shadow-sm);border-left:4px solid var(--border);
+  transition:transform 0.15s,box-shadow 0.15s;
+}
+.kpi-card:hover{transform:translateY(-2px);box-shadow:var(--shadow-md)}
+.kpi-card.green{border-left-color:var(--green-med)}
+.kpi-card.gold{border-left-color:var(--gold)}
+.kpi-card.blue{border-left-color:var(--blue)}
+.kpi-card.amber{border-left-color:var(--amber)}
+.kpi-card.slate{border-left-color:var(--slate-mid)}
+.kpi-label{font-size:11px;font-weight:700;color:var(--slate-light);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:6px}
+.kpi-value{font-size:30px;font-weight:800;color:var(--slate);line-height:1;margin-bottom:4px}
+.kpi-sub{font-size:12px;color:var(--slate-light)}
+.kpi-sub .positive{color:var(--green-med);font-weight:700}
+.kpi-sub .negative{color:var(--danger);font-weight:700}
+
+/* TWO-COL ROW */
+.two-col{display:grid;grid-template-columns:58fr 42fr;gap:16px;margin-bottom:24px}
+.three-col{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;margin-bottom:24px}
+.panel-card{background:white;border-radius:var(--radius-md);padding:18px;box-shadow:var(--shadow-sm)}
+.panel-title{font-family:'Playfair Display',serif;font-size:16px;font-weight:600;color:var(--slate);margin-bottom:14px}
+.panel-footer{
+  font-size:12px;color:var(--green-med);font-weight:700;cursor:pointer;
+  text-align:right;margin-top:10px;padding-top:10px;border-top:1px solid var(--border);
+}
+
+/* LIVE REPORTS TABLE */
+.reports-mini-table{width:100%;border-collapse:collapse;font-size:12px}
+.reports-mini-table th{text-align:left;padding:6px 8px;font-weight:700;color:var(--slate-light);font-size:11px;text-transform:uppercase;letter-spacing:0.3px;border-bottom:1px solid var(--border)}
+.reports-mini-table td{padding:8px;border-bottom:1px solid var(--surface);color:var(--slate-mid)}
+.reports-mini-table tr:last-child td{border-bottom:none}
+.reports-mini-table tr:hover td{background:var(--surface)}
+.review-link{color:var(--green-med);font-weight:700;cursor:pointer;font-size:11px}
+
+/* ENFORCEMENT TIMELINE */
+.enforcement-item{display:flex;gap:12px;margin-bottom:14px}
+.enforcement-dot{width:10px;height:10px;border-radius:50%;background:var(--green-med);margin-top:4px;flex-shrink:0}
+.enforcement-content{}
+.enforcement-title{font-size:12px;font-weight:700;color:var(--slate)}
+.enforcement-meta{font-size:11px;color:var(--slate-light);margin-top:2px}
+
+/* SYSTEM STATUS */
+.system-status-item{display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--surface)}
+.system-status-item:last-child{border-bottom:none}
+.system-status-label{font-size:13px;color:var(--slate-mid);display:flex;align-items:center;gap:8px}
+.status-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.status-dot.online{background:#4ade80}
+.status-dot.degraded{background:var(--amber)}
+.system-status-val{font-size:11px;font-weight:700}
+.system-status-val.online{color:var(--green-med)}
+.system-status-val.degraded{color:var(--amber)}
+
+/* ADMIN REPORTS FEED */
+.feed-toolbar{
+  display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;flex-wrap:wrap;gap:10px;
+}
+.feed-toolbar-left{display:flex;align-items:center;gap:10px}
+.feed-title{font-family:'Playfair Display',serif;font-size:20px;font-weight:700;color:var(--slate)}
+.feed-count{background:var(--surface);border:1px solid var(--border);color:var(--slate-mid);font-size:12px;font-weight:700;padding:4px 10px;border-radius:20px}
+.feed-toolbar-right{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.feed-search{
+  padding:8px 12px;border:1.5px solid var(--border);border-radius:8px;
+  font-family:'DM Sans',sans-serif;font-size:13px;outline:none;width:200px;
+}
+.feed-search:focus{border-color:var(--green-med)}
+.feed-select{
+  padding:8px 10px;border:1.5px solid var(--border);border-radius:8px;
+  font-family:'DM Sans',sans-serif;font-size:12px;outline:none;cursor:pointer;
+  background:white;color:var(--slate);
+}
+.export-btn{
+  padding:8px 14px;background:var(--green-dark);color:white;border:none;
+  border-radius:8px;font-family:'DM Sans',sans-serif;font-size:12px;font-weight:700;
+  cursor:pointer;transition:background 0.2s;
+}
+.export-btn:hover{background:var(--green-med)}
+
+.filter-chips-row{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+.active-filter-chip{
+  display:flex;align-items:center;gap:5px;padding:5px 12px;
+  background:var(--green-tint);border:1px solid #c6e8d3;border-radius:20px;
+  font-size:12px;font-weight:600;color:var(--green-dark);
+}
+.filter-chip-remove{cursor:pointer;color:var(--green-dark);line-height:1;font-size:13px;font-weight:800}
+
+/* DATA TABLE */
+.data-table-wrap{background:white;border-radius:var(--radius-md);box-shadow:var(--shadow-sm);overflow:hidden;border:1px solid var(--border)}
+.data-table{width:100%;border-collapse:collapse;font-size:13px}
+.data-table th{
+  text-align:left;padding:10px 12px;
+  font-weight:700;color:var(--slate-light);font-size:11px;
+  text-transform:uppercase;letter-spacing:0.3px;
+  background:var(--surface);border-bottom:1px solid var(--border);
+}
+.data-table td{padding:12px;border-bottom:1px solid var(--surface);color:var(--slate-mid);vertical-align:middle}
+.data-table tr:last-child td{border-bottom:none}
+.data-table tr:hover td{background:#fafbfe}
+.data-table tr.critical-row td{background:#FFF5F5}
+.data-table td.id-cell{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--slate)}
+.action-link{color:var(--green-med);font-size:12px;font-weight:700;cursor:pointer;padding:4px 8px;border-radius:6px;background:var(--green-tint);border:none;transition:all 0.15s;margin-right:4px}
+.action-link:hover{background:var(--green-light)}
+.action-link.danger{color:var(--danger);background:var(--danger-light)}
+
+/* SLIDE-IN PANEL */
+.panel-overlay{
+  position:fixed;inset:0;background:rgba(0,0,0,0.4);backdrop-filter:blur(2px);
+  z-index:500;opacity:0;pointer-events:none;transition:opacity 0.2s;
+}
+.panel-overlay.open{opacity:1;pointer-events:all}
+.slide-panel{
+  position:fixed;top:116px;right:0;bottom:0;width:460px;
+  background:white;box-shadow:-4px 0 24px rgba(0,0,0,0.12);
+  z-index:501;transform:translateX(100%);transition:transform 0.3s ease;
+  overflow-y:auto;display:flex;flex-direction:column;
+}
+.slide-panel.open{transform:translateX(0)}
+.slide-panel::-webkit-scrollbar{width:4px}
+.slide-panel::-webkit-scrollbar-thumb{background:var(--border)}
+.slide-panel-header{
+  padding:18px 20px;border-bottom:1px solid var(--border);
+  display:flex;align-items:flex-start;justify-content:space-between;
+  background:var(--green-dark);
+}
+.slide-panel-id{font-family:'JetBrains Mono',monospace;font-size:18px;font-weight:600;color:var(--gold)}
+.slide-panel-close{
+  background:rgba(255,255,255,0.15);border:none;cursor:pointer;
+  width:32px;height:32px;border-radius:50%;display:flex;align-items:center;
+  justify-content:center;color:white;font-size:18px;flex-shrink:0;
+}
+.slide-panel-body{padding:20px;flex:1}
+#map-panel{height:180px;border-radius:10px;overflow:hidden;border:1px solid var(--border);margin-bottom:14px}
+.evidence-thumb{
+  width:100%;height:120px;background:#1a2820;border-radius:10px;
+  overflow:hidden;margin-bottom:14px;
+}
+.detail-section-title{font-size:11px;font-weight:800;color:var(--slate-light);text-transform:uppercase;letter-spacing:0.5px;margin:14px 0 8px}
+.detail-row{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--surface);font-size:12px}
+.detail-key{color:var(--slate-light);font-weight:600}
+.detail-val{color:var(--slate);font-weight:500;font-family:'DM Sans',sans-serif}
+.hash-verify-card{
+  background:var(--green-tint);border:1px solid #c6e8d3;border-radius:10px;
+  padding:14px;margin:12px 0;
+}
+.hash-display{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--slate-mid);word-break:break-all;margin-bottom:10px;background:white;padding:8px;border-radius:6px;border:1px solid var(--border)}
+.verify-btn{
+  width:100%;padding:10px;background:var(--green-dark);color:white;
+  border:none;border-radius:8px;font-family:'DM Sans',sans-serif;font-size:13px;
+  font-weight:700;cursor:pointer;transition:all 0.2s;display:flex;align-items:center;justify-content:center;gap:8px;
+}
+.verify-btn:hover{background:var(--green-med)}
+.verify-result{
+  margin-top:10px;background:var(--green-dark);color:white;border-radius:8px;
+  padding:14px;text-align:center;display:none;animation:fadeIn 0.3s ease;
+}
+.verify-result.show{display:block}
+.verify-result-text{font-family:'Playfair Display',serif;font-size:16px;font-weight:700;color:white;margin-top:6px}
+.verify-details{font-size:11px;color:rgba(255,255,255,0.6);margin-top:4px;font-family:'JetBrains Mono',monospace}
+
+.assign-section{margin:12px 0}
+.assign-select{
+  width:100%;padding:10px;border:1.5px solid var(--border);border-radius:8px;
+  font-family:'DM Sans',sans-serif;font-size:13px;outline:none;background:white;
+  color:var(--slate);margin-bottom:8px;cursor:pointer;
+}
+.assign-select:focus{border-color:var(--green-med)}
+.priority-row{display:flex;gap:8px;margin-bottom:8px}
+.priority-opt{
+  flex:1;padding:8px;border:1.5px solid var(--border);border-radius:8px;
+  text-align:center;cursor:pointer;font-size:12px;font-weight:600;color:var(--slate-mid);
+  transition:all 0.15s;
+}
+.priority-opt.selected{border-color:var(--green-dark);background:var(--green-tint);color:var(--green-dark)}
+.notes-area{width:100%;padding:10px;border:1.5px solid var(--border);border-radius:8px;font-family:'DM Sans',sans-serif;font-size:13px;resize:none;outline:none;min-height:70px}
+.notes-area:focus{border-color:var(--green-med)}
+
+.panel-action-btns{padding:16px;border-top:1px solid var(--border);display:flex;flex-direction:column;gap:8px;background:white;position:sticky;bottom:0}
+.panel-btn{
+  padding:12px;border:none;border-radius:10px;cursor:pointer;
+  font-family:'DM Sans',sans-serif;font-size:13px;font-weight:700;
+  display:flex;align-items:center;justify-content:center;gap:8px;
+  transition:all 0.2s;
+}
+.panel-btn.green-btn{background:var(--green-dark);color:white}
+.panel-btn.green-btn:hover{background:var(--green-med)}
+.panel-btn.blue-btn{background:var(--blue-light);color:var(--blue);border:1px solid #BFDBFE}
+.panel-btn.blue-btn:hover{background:#DBEAFE}
+.panel-btn.amber-btn{background:var(--amber-light);color:var(--amber);border:1px solid #FCD34D}
+.panel-btn.red-btn{background:var(--danger-light);color:var(--danger);border:1px solid #FECACA}
+.panel-btn.slate-btn{background:var(--surface);color:var(--slate-mid);border:1px solid var(--border)}
+.btn-row-2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+
+/* MAP VIEW */
+#admin-map-container{
+  width:100%;height:calc(100vh - 116px - 48px);
+  border-radius:var(--radius-md);overflow:hidden;
+  position:relative;
+}
+.map-float-control{
+  position:absolute;top:16px;left:16px;z-index:400;
+  background:rgba(20,30,25,0.88);backdrop-filter:blur(12px);
+  border-radius:14px;padding:16px;width:240px;border:1px solid rgba(255,255,255,0.1);
+  color:white;
+}
+.map-float-title{font-family:'Playfair Display',serif;font-size:16px;font-weight:700;color:white;margin-bottom:3px}
+.map-float-sub{font-size:11px;color:rgba(255,255,255,0.5);margin-bottom:12px}
+.map-layer-item{display:flex;align-items:center;gap:8px;margin-bottom:8px;cursor:pointer;font-size:12px;color:rgba(255,255,255,0.75)}
+.map-layer-item input{accent-color:var(--gold);cursor:pointer}
+.map-sev-badge{display:flex;align-items:center;gap:6px;font-size:12px;margin-bottom:5px;cursor:pointer}
+.map-sev-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+
+.map-float-stats{
+  position:absolute;bottom:16px;right:16px;z-index:400;
+  background:rgba(20,30,25,0.88);backdrop-filter:blur(12px);
+  border-radius:14px;padding:14px 16px;width:260px;border:1px solid rgba(255,255,255,0.1);
+}
+.map-stat-line{font-size:12px;color:rgba(255,255,255,0.7);margin-bottom:5px;display:flex;align-items:center;gap:6px}
+.map-stat-line strong{color:white}
+
+/* HASH VERIFICATION PAGE */
+.hash-verify-page{}
+.hash-page-title{font-family:'Playfair Display',serif;font-size:26px;font-weight:700;color:var(--slate);margin-bottom:4px;display:flex;align-items:center;gap:10px}
+.hash-page-sub{font-size:13px;color:var(--slate-light);margin-bottom:24px}
+.verify-form-card{
+  background:white;border-radius:var(--radius-md);padding:24px;
+  border:2px solid transparent;box-shadow:var(--shadow-sm);margin-bottom:24px;
+  background-image:linear-gradient(white,white),linear-gradient(135deg,var(--green-dark),var(--gold));
+  background-origin:border-box;background-clip:padding-box,border-box;
+}
+.verify-form-label{font-size:13px;font-weight:700;color:var(--slate);margin-bottom:6px;display:block}
+.verify-form-input{
+  width:100%;padding:10px 14px;border:1.5px solid var(--border);border-radius:8px;
+  font-family:'DM Sans',sans-serif;font-size:14px;outline:none;margin-bottom:14px;color:var(--slate);
+}
+.verify-form-input:focus{border-color:var(--green-med)}
+.verify-form-hash{
+  width:100%;padding:10px 14px;border:1.5px solid var(--border);border-radius:8px;
+  font-family:'JetBrains Mono',monospace;font-size:12px;outline:none;margin-bottom:16px;
+  min-height:68px;resize:none;color:var(--slate);
+}
+.verify-form-hash:focus{border-color:var(--green-med)}
+.verify-main-btn{
+  width:100%;padding:14px;background:var(--green-dark);color:white;border:none;
+  border-radius:10px;font-family:'DM Sans',sans-serif;font-size:15px;font-weight:800;
+  cursor:pointer;letter-spacing:0.3px;transition:all 0.2s;display:flex;align-items:center;justify-content:center;gap:10px;
+}
+.verify-main-btn:hover{background:var(--green-med)}
+
+.verify-result-card{
+  background:var(--green-dark);border-radius:var(--radius-md);padding:28px;
+  margin-bottom:24px;text-align:center;position:relative;overflow:hidden;
+}
+.verify-result-card::before{
+  content:'';position:absolute;inset:0;
+  background-image:url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ffffff' fill-opacity='0.03'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+}
+.verify-big-check{width:64px;height:64px;margin:0 auto 16px;position:relative;z-index:1}
+.verify-title{font-family:'Playfair Display',serif;font-size:26px;font-weight:700;color:white;margin-bottom:16px;position:relative;z-index:1}
+.verify-data-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;text-align:left;position:relative;z-index:1;margin-bottom:16px}
+.verify-data-item{background:rgba(255,255,255,0.08);border-radius:8px;padding:10px 12px}
+.verify-data-key{font-size:10px;color:rgba(255,255,255,0.5);font-weight:700;text-transform:uppercase;letter-spacing:0.4px;margin-bottom:3px}
+.verify-data-val{font-size:12px;color:white;font-weight:600;font-family:'JetBrains Mono',monospace;word-break:break-all}
+.verify-data-val.match{color:#4ade80}
+.verify-result-btns{display:flex;gap:10px;position:relative;z-index:1}
+.verify-result-btn{
+  flex:1;padding:10px;border-radius:8px;border:1px solid rgba(255,255,255,0.2);
+  background:rgba(255,255,255,0.1);color:white;font-family:'DM Sans',sans-serif;
+  font-size:12px;font-weight:700;cursor:pointer;transition:all 0.2s;
+}
+.verify-result-btn:hover{background:rgba(255,255,255,0.2)}
+
+.audit-table-wrap{background:white;border-radius:var(--radius-md);padding:20px;box-shadow:var(--shadow-sm)}
+.audit-table-title{font-family:'Playfair Display',serif;font-size:18px;font-weight:700;color:var(--slate);margin-bottom:14px}
+.audit-table{width:100%;border-collapse:collapse;font-size:12px}
+.audit-table th{text-align:left;padding:8px 10px;font-weight:700;color:var(--slate-light);font-size:10px;text-transform:uppercase;letter-spacing:0.4px;border-bottom:1px solid var(--border)}
+.audit-table td{padding:10px;border-bottom:1px solid var(--surface);color:var(--slate-mid);vertical-align:middle}
+.audit-table tr:last-child td{border-bottom:none}
+.audit-table td.mono{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--slate)}
+.hash-badge-ok{display:inline-flex;align-items:center;gap:4px;background:var(--green-light);color:var(--green-dark);font-size:10px;font-weight:700;padding:2px 7px;border-radius:10px}
+
+/* COOPERATIVE SCORES */
+.coop-kpi-row{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:20px}
+.coop-kpi{background:white;border-radius:10px;padding:14px;text-align:center;box-shadow:var(--shadow-sm);border:1px solid var(--border)}
+.coop-kpi-val{font-size:22px;font-weight:800;color:var(--slate);line-height:1}
+.coop-kpi-label{font-size:10px;color:var(--slate-light);margin-top:4px}
+
+.grade-A-plus{background:#d1fae5;color:#065f46;border:1px solid #6ee7b7}
+.grade-A{background:#d1fae5;color:#065f46;border:1px solid #6ee7b7}
+.grade-B{background:#e0f2fe;color:#0c4a6e;border:1px solid #7dd3fc}
+.grade-C{background:var(--amber-light);color:#92400e;border:1px solid #fcd34d}
+.grade-D{background:var(--danger-light);color:#991b1b;border:1px solid #fca5a5}
+
+.trend-up{color:var(--green-med);font-weight:800}
+.trend-same{color:var(--slate-light);font-weight:600}
+.trend-down{color:var(--danger);font-weight:800}
+
+.coop-detail-modal{}
+.coop-score-bar-wrap{margin-bottom:8px}
+.coop-score-bar-label{display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px}
+.coop-score-bar-label span:first-child{color:var(--slate-mid)}
+.coop-score-bar-label span:last-child{font-weight:700;color:var(--slate)}
+.coop-bar-bg{height:8px;background:var(--surface);border-radius:4px;overflow:hidden;border:1px solid var(--border)}
+.coop-bar-fill{height:100%;border-radius:4px;transition:width 1s ease}
+.coop-bar-fill.good{background:var(--green-med)}
+.coop-bar-fill.bad{background:var(--danger)}
+
+.benefits-list li{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--slate-mid);margin-bottom:8px}
+.risk-alert{background:var(--danger-light);border-left:4px solid var(--danger);border-radius:10px;padding:14px;margin:12px 0}
+.risk-alert-title{font-size:13px;font-weight:800;color:var(--danger);margin-bottom:6px;display:flex;align-items:center;gap:6px}
+.risk-alert-text{font-size:12px;color:var(--slate-mid);line-height:1.5}
+
+/* ANALYTICS */
+.chart-card{background:white;border-radius:var(--radius-md);padding:18px;box-shadow:var(--shadow-sm)}
+.chart-title{font-family:'Playfair Display',serif;font-size:15px;font-weight:600;color:var(--slate);margin-bottom:14px}
+.time-filter-tabs{display:flex;gap:4px;margin-bottom:20px}
+.time-tab{
+  padding:6px 14px;border-radius:20px;border:1.5px solid var(--border);
+  font-size:12px;font-weight:700;cursor:pointer;color:var(--slate-mid);background:white;
+  transition:all 0.15s;
+}
+.time-tab.active{background:var(--green-dark);color:white;border-color:var(--green-dark)}
+
+.ai-insight-row{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:20px}
+.insight-card{border-radius:10px;padding:14px;border-left:4px solid}
+.insight-card.red{background:var(--danger-light);border-color:var(--danger)}
+.insight-card.green{background:var(--green-light);border-color:var(--green-med)}
+.insight-card.amber{background:var(--amber-light);border-color:var(--amber)}
+.insight-label{font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:0.4px;margin-bottom:5px}
+.insight-card.red .insight-label{color:var(--danger)}
+.insight-card.green .insight-label{color:var(--green-dark)}
+.insight-card.amber .insight-label{color:var(--amber)}
+.insight-text{font-size:12px;color:var(--slate-mid);line-height:1.5;margin-bottom:8px}
+.insight-action{font-size:11px;font-weight:700;cursor:pointer;text-decoration:underline}
+.insight-card.red .insight-action{color:var(--danger)}
+.insight-card.green .insight-action{color:var(--green-dark)}
+.insight-card.amber .insight-action{color:var(--amber)}
+
+/* TOAST */
+.toast-container{position:fixed;top:72px;right:24px;z-index:3000;display:flex;flex-direction:column;gap:8px;pointer-events:none}
+.toast{
+  background:white;border-radius:10px;padding:12px 16px;
+  box-shadow:0 4px 20px rgba(0,0,0,0.15);border-left:4px solid;
+  font-size:13px;font-weight:600;color:var(--slate);
+  transform:translateX(110%);transition:transform 0.3s ease;
+  pointer-events:all;max-width:320px;display:flex;align-items:center;gap:8px;
+}
+.toast.show{transform:translateX(0)}
+.toast.success{border-color:var(--green-med)}
+.toast.amber{border-color:var(--amber)}
+.toast.danger{border-color:var(--danger)}
+
+/* BULK ACTIONS */
+.bulk-bar{
+  position:fixed;bottom:-80px;left:50%;transform:translateX(-50%);
+  background:var(--slate);color:white;border-radius:14px;padding:12px 20px;
+  display:flex;align-items:center;gap:14px;z-index:600;
+  transition:bottom 0.3s ease;box-shadow:0 8px 32px rgba(0,0,0,0.25);
+}
+.bulk-bar.show{bottom:24px}
+.bulk-count{font-size:13px;font-weight:700}
+.bulk-btn{padding:7px 14px;background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.2);color:white;border-radius:8px;font-family:'DM Sans',sans-serif;font-size:12px;font-weight:700;cursor:pointer;transition:background 0.2s}
+.bulk-btn:hover{background:rgba(255,255,255,0.2)}
+
+/* RESPONSIVE */
+@media(max-width:768px){
+  #admin-surface .admin-sidebar{display:none}
+  #admin-surface .admin-main{margin-left:0}
+  .admin-main-note{display:block}
+  .kpi-grid{grid-template-columns:1fr 1fr}
+  .two-col,.three-col{grid-template-columns:1fr}
+}
+
+/* MISC */
+input[type=checkbox]{accent-color:var(--green-dark)}
+</style>
+</head>
+<body>
+
+<!-- ===== ROLE SWITCHER ===== -->
+<div id="role-bar">
+  <div class="role-bar-left">
+    <div class="role-bar-logo">
+      <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
+        <path d="M14 2L18 8L26 6L22 13L26 20L18 18L14 26L10 18L2 20L6 13L2 6L10 8L14 2Z" fill="#C49A2B" opacity="0.9"/>
+        <circle cx="14" cy="13" r="4" fill="white"/>
+        <path d="M14 9 Q18 11 22 8 Q20 13 22 18 Q18 15 14 17 Q10 15 6 18 Q8 13 6 8 Q10 11 14 9Z" fill="white" opacity="0.15"/>
+      </svg>
+      <span>EagleEye</span>
+    </div>
+  </div>
+  <div class="role-toggle">
+    <button class="role-btn active" id="btn-citizen" onclick="switchRole('citizen')">
+      <span>👤</span> Citizen App
+    </button>
+    <button class="role-btn" id="btn-admin" onclick="switchRole('admin')">
+      <span>🏛</span> Admin Dashboard
+    </button>
+  </div>
+  <div class="role-bar-right">
+    <strong>rCOMSDEP</strong>
+    Ministry of Lands & Natural Resources, Ghana
+  </div>
+</div>
+
+<!-- ===== TOAST CONTAINER ===== -->
+<div class="toast-container" id="toast-container"></div>
+
+<!-- ===== MAIN WRAP ===== -->
+<div id="main-wrap">
+
+<!-- ===== CITIZEN SURFACE ===== -->
+<div id="citizen-surface" class="surface active">
+  <div class="phone-frame-wrap">
+    <div class="phone-frame">
+      <div class="phone-notch"></div>
+      <div class="phone-home-bar"></div>
+      <div class="phone-screen">
+        <!-- STATUS BAR -->
+        <div class="citizen-status-bar">
+          <span class="status-time" id="citizen-time">10:42</span>
+          <div class="status-icons">
+            <svg viewBox="0 0 24 24" fill="white"><path d="M1 1l22 22M16.72 11.06A10.94 10.94 0 0 1 19 12.55M5 12.55a10.94 10.94 0 0 1 5.17-2.39M10.71 5.05A16 16 0 0 1 22.56 9M1.42 9a15.91 15.91 0 0 1 4.7-2.88M8.53 16.11a6 6 0 0 1 6.95 0M12 20h.01" stroke="white" stroke-width="2" fill="none" stroke-linecap="round"/></svg>
+            <svg viewBox="0 0 24 24" fill="white" width="14" height="14"><rect x="2" y="7" width="16" height="11" rx="2" ry="2" stroke="white" stroke-width="2" fill="none"/><path d="M22 11v3" stroke="white" stroke-width="2" stroke-linecap="round"/><rect x="4" y="9" width="10" height="7" rx="1" fill="white"/></svg>
+          </div>
+        </div>
+
+        <!-- TAB CONTENT -->
+        <div class="citizen-tab-content">
+          <!-- HOME TAB -->
+          <div class="tab-panel active" id="tab-home">
+            <div class="header-card">
+              <div class="header-greeting">Good morning, Akosua 👋</div>
+              <div class="header-location">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.6)" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+                <span style="color:rgba(255,255,255,0.6);font-size:12px">Tarkwa, Western Region</span>
+              </div>
+              <div class="guardian-badge">
+                <span>⭐</span>
+                <span>340 pts · Bronze Guardian</span>
+              </div>
+              <div class="header-stats">4 reports submitted · 1 enforcement action triggered</div>
+            </div>
+
+            <button class="emergency-btn" onclick="switchTab('report')">
+              <div class="emergency-inner">
+                <div class="emergency-main">📷 REPORT ILLEGAL MINING NOW</div>
+                <div class="emergency-sub">Anonymous · Encrypted · Tamper-proof</div>
+              </div>
+            </button>
+
+            <div class="quick-stats">
+              <div class="stat-card">
+                <div class="stat-number" style="color:var(--green-dark)">4</div>
+                <div class="stat-label">📋 Reports</div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-number" style="color:var(--amber)">2</div>
+                <div class="stat-label">🔍 Under Review</div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-number" style="color:var(--gold)">1</div>
+                <div class="stat-label">⭐ Action Taken</div>
+              </div>
+            </div>
+
+            <div class="section-header">
+              <span class="section-title">Recent Reports</span>
+              <span class="section-link" onclick="switchTab('my-reports')">See All →</span>
+            </div>
+
+            <div class="report-item severity-high" onclick="switchTab('my-reports')">
+              <div class="report-item-main">
+                <div class="report-item-id">RPT-2026-00441</div>
+                <div class="report-item-location">Chemical dumping, Pra River</div>
+              </div>
+              <span class="pill pill-escalated">ESCALATED</span>
+              <span class="report-chevron">›</span>
+            </div>
+            <div class="report-item severity-high" onclick="switchTab('my-reports')">
+              <div class="report-item-main">
+                <div class="report-item-id">RPT-2026-00435</div>
+                <div class="report-item-location">Mercury discharge, Bogoso</div>
+              </div>
+              <span class="pill pill-verified">VERIFIED</span>
+              <span class="report-chevron">›</span>
+            </div>
+            <div class="report-item severity-low" onclick="switchTab('my-reports')">
+              <div class="report-item-main">
+                <div class="report-item-id">RPT-2026-00421</div>
+                <div class="report-item-location">Land clearing, Prestea forest</div>
+              </div>
+              <span class="pill pill-closed">CLOSED</span>
+              <span class="report-chevron">›</span>
+            </div>
+
+            <div class="section-header" style="padding-top:6px"><span></span></div>
+            <div class="notification-card">
+              <div class="notification-text">✅ Your report RPT-2026-00441 was escalated to the EPA.</div>
+              <div class="notification-meta">2 hours ago · Tap for details</div>
+            </div>
+          </div>
+
+          <!-- REPORT TAB (3-step wizard) -->
+          <div class="tab-panel" id="tab-report">
+            <div class="wizard-wrap">
+              <!-- STEP INDICATOR -->
+              <div class="step-indicator">
+                <div class="step-item">
+                  <div class="step-circle active" id="step-circle-1">1</div>
+                  <div class="step-label active" id="step-label-1">Capture</div>
+                </div>
+                <div style="flex:1;height:2px;background:var(--border);margin-top:-20px;position:relative;z-index:0" id="step-line-1">
+                  <div id="step-line-1-fill" style="height:100%;background:var(--green-med);width:0;transition:width 0.4s ease"></div>
+                </div>
+                <div class="step-item">
+                  <div class="step-circle" id="step-circle-2">2</div>
+                  <div class="step-label" id="step-label-2">Location</div>
+                </div>
+                <div style="flex:1;height:2px;background:var(--border);margin-top:-20px;position:relative;z-index:0" id="step-line-2">
+                  <div id="step-line-2-fill" style="height:100%;background:var(--green-med);width:0;transition:width 0.4s ease"></div>
+                </div>
+                <div class="step-item">
+                  <div class="step-circle" id="step-circle-3">3</div>
+                  <div class="step-label" id="step-label-3">Submit</div>
+                </div>
+              </div>
+
+              <!-- STEP 1 -->
+              <div class="wizard-step active" id="wizard-step-1">
+                <label class="form-label">What are you reporting?</label>
+                <div class="violation-grid">
+                  <div class="violation-chip selected" onclick="toggleViolation(this)"><span class="chip-icon">🏗️</span>Illegal Excavation</div>
+                  <div class="violation-chip" onclick="toggleViolation(this)"><span class="chip-icon">💧</span>River Contamination</div>
+                  <div class="violation-chip" onclick="toggleViolation(this)"><span class="chip-icon">☠️</span>Chemical Dumping</div>
+                  <div class="violation-chip" onclick="toggleViolation(this)"><span class="chip-icon">🌳</span>Forest Destruction</div>
+                  <div class="violation-chip" onclick="toggleViolation(this)"><span class="chip-icon">⚙️</span>Unlicensed Machinery</div>
+                  <div class="violation-chip" onclick="toggleViolation(this)"><span class="chip-icon">📍</span>Other</div>
+                </div>
+
+                <label class="form-label">Capture Evidence</label>
+                <div class="media-zone" id="media-zone" onclick="captureMedia()">
+                  <div id="media-placeholder">
+                    <div class="media-zone-icon">
+                      <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="var(--slate-light)" stroke-width="1.5"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+                      <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="var(--slate-light)" stroke-width="1.5"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>
+                    </div>
+                    <div class="media-zone-text">Tap to capture photo or record video</div>
+                    <div class="media-zone-sub">Max 60 seconds · JPEG, PNG, MP4 supported</div>
+                  </div>
+                  <div id="media-captured" style="display:none;width:100%;height:100%;position:relative">
+                    <!-- Mining scene SVG -->
+                    <svg width="100%" height="100%" viewBox="0 0 370 196" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid slice">
+                      <rect width="370" height="196" fill="#2a3520"/>
+                      <rect y="110" width="370" height="86" fill="#1a2010"/>
+                      <!-- Sky with haze -->
+                      <rect width="370" height="110" fill="#3d4a35" opacity="0.5"/>
+                      <!-- Smoke clouds -->
+                      <ellipse cx="240" cy="60" rx="55" ry="25" fill="#4a4a3a" opacity="0.7"/>
+                      <ellipse cx="260" cy="45" rx="40" ry="18" fill="#5a5a48" opacity="0.6"/>
+                      <ellipse cx="220" cy="70" rx="35" ry="16" fill="#404038" opacity="0.5"/>
+                      <!-- Murky river in background -->
+                      <path d="M0 90 Q90 82 180 88 Q270 94 370 86" stroke="#6b5a2a" stroke-width="18" fill="none" opacity="0.6"/>
+                      <path d="M0 92 Q90 84 180 90 Q270 96 370 88" stroke="#7a6530" stroke-width="12" fill="none" opacity="0.5"/>
+                      <!-- Ground / pit -->
+                      <ellipse cx="160" cy="128" rx="120" ry="30" fill="#0f1a0a" opacity="0.8"/>
+                      <path d="M60 126 L100 160 L220 160 L260 126" fill="#0f1a0a"/>
+                      <!-- Excavator body -->
+                      <rect x="130" y="100" width="60" height="30" rx="4" fill="#5c3a1e"/>
+                      <rect x="140" y="88" width="40" height="18" rx="3" fill="#6b4422"/>
+                      <!-- Cab windows -->
+                      <rect x="150" y="91" width="12" height="10" rx="2" fill="#aad4ff" opacity="0.5"/>
+                      <rect x="165" y="91" width="9" height="10" rx="2" fill="#aad4ff" opacity="0.5"/>
+                      <!-- Tracks -->
+                      <rect x="125" y="128" width="75" height="12" rx="6" fill="#3a2812"/>
+                      <!-- Arm -->
+                      <line x1="190" y1="108" x2="230" y2="80" stroke="#8b6040" stroke-width="6" stroke-linecap="round"/>
+                      <line x1="230" y1="80" x2="250" y2="106" stroke="#7a5030" stroke-width="5" stroke-linecap="round"/>
+                      <!-- Bucket -->
+                      <path d="M248 106 L260 108 L258 120 L245 118 Z" fill="#5c3a1e"/>
+                      <!-- Second excavator smaller -->
+                      <rect x="60" y="108" width="40" height="20" rx="3" fill="#4a3018"/>
+                      <rect x="66" y="100" width="28" height="12" rx="2" fill="#5a3820"/>
+                      <rect x="56" y="126" width="50" height="8" rx="4" fill="#2a1a08"/>
+                      <line x1="100" y1="114" x2="120" y2="95" stroke="#6b4422" stroke-width="4" stroke-linecap="round"/>
+                      <line x1="120" y1="95" x2="132" y2="110" stroke="#5a3818" stroke-width="4" stroke-linecap="round"/>
+                      <!-- Water pipes / discharge -->
+                      <line x1="200" y1="118" x2="240" y2="125" stroke="#888" stroke-width="3" stroke-linecap="round"/>
+                      <ellipse cx="242" cy="127" rx="6" ry="4" fill="#6b8a2a" opacity="0.7"/>
+                      <!-- Discharge flow to river -->
+                      <path d="M242 127 Q280 130 300 110" stroke="#5a7a20" stroke-width="3" fill="none" opacity="0.6"/>
+                      <!-- Foreground dirt mounds -->
+                      <ellipse cx="50" cy="155" rx="45" ry="15" fill="#2a1e0a"/>
+                      <ellipse cx="320" cy="158" rx="40" ry="14" fill="#251c08"/>
+                      <!-- Red timestamp overlay -->
+                      <rect x="6" y="6" width="90" height="16" rx="3" fill="rgba(0,0,0,0.5)"/>
+                      <text x="11" y="18" font-family="monospace" font-size="9" fill="#ff4444">⏺ REC</text>
+                      <text x="38" y="18" font-family="monospace" font-size="9" fill="white">24/05/2026</text>
+                      <!-- GPS coords overlay -->
+                      <rect x="6" y="170" width="140" height="16" rx="3" fill="rgba(0,0,0,0.5)"/>
+                      <text x="11" y="182" font-family="monospace" font-size="9" fill="#4ade80">📍 5.5557°N 2.0471°W</text>
+                    </svg>
+                    <div class="hash-progress-wrap" id="hash-progress-wrap">
+                      <div class="hash-progress-bar"><div class="hash-progress-fill"></div></div>
+                      <div class="hash-progress-label">⚙️ Computing SHA-256 fingerprint...</div>
+                    </div>
+                  </div>
+                </div>
+                <div id="hash-result" style="display:none;margin-bottom:12px">
+                  <div class="hash-badge">
+                    <span>✓</span>
+                    <span>Hash: a3f8c2d1...9a9f6</span>
+                  </div>
+                </div>
+
+                <label class="form-label">Additional Details <span style="color:var(--slate-light);font-weight:400">(optional)</span></label>
+                <textarea class="form-textarea" rows="3" id="report-desc" oninput="updateDescCount(this)" placeholder="e.g. Three excavators dumping directly into the stream near the bridge..."></textarea>
+                <div style="font-size:11px;color:var(--slate-light);text-align:right;margin-top:3px" id="desc-count">0/500</div>
+
+                <button class="btn-primary" id="btn-step1-next" onclick="goToStep(2)" disabled>Next: Confirm Location →</button>
+              </div>
+
+              <!-- STEP 2 -->
+              <div class="wizard-step" id="wizard-step-2">
+                <div class="gps-card">
+                  <div class="gps-header">
+                    <div class="gps-pulse">
+                      <div class="gps-ring"></div>
+                      <div class="gps-ring"></div>
+                      <div class="gps-ring"></div>
+                      <div class="gps-dot"></div>
+                    </div>
+                    <div>
+                      <div style="font-size:14px;font-weight:700;color:var(--green-dark)">📍 Location Detected</div>
+                      <div class="coords">5.5557°N, 2.0471°W</div>
+                      <span class="accuracy-badge">±8 metres</span>
+                    </div>
+                  </div>
+                  <div class="timestamp-text">Captured: 24 May 2026, 10:42:17 GMT</div>
+                </div>
+                <div id="map-step2"></div>
+                <div style="font-size:11px;color:var(--slate-light);margin-bottom:12px;text-align:center">Drag pin to correct if needed</div>
+
+                <label class="form-label">Nearest Landmark</label>
+                <input type="text" style="width:100%;padding:10px 12px;border:1.5px solid var(--border);border-radius:10px;font-family:'DM Sans',sans-serif;font-size:13px;outline:none;margin-bottom:12px" value="Near Pra River crossing, Tarkwa-Aboso Road">
+
+                <div class="anon-toggle-card" id="anon-card">
+                  <div class="toggle-row">
+                    <div class="toggle-label">🛡️ Submit Anonymously</div>
+                    <button class="toggle-switch" id="anon-toggle" onclick="toggleAnon()">
+                      <div class="toggle-thumb"></div>
+                    </button>
+                  </div>
+                  <div class="anon-text" id="anon-text">Your identity is fully protected. No name or phone number will be linked to this report.</div>
+                  <div id="phone-input-wrap" style="display:none">
+                    <div class="phone-input-wrap">
+                      <div class="phone-prefix">🇬🇭 +233</div>
+                      <input class="phone-input" type="tel" placeholder="XX XXX XXXX">
+                    </div>
+                  </div>
+                </div>
+
+                <button class="btn-primary" onclick="goToStep(3)">Next: Review & Submit →</button>
+                <button style="width:100%;padding:10px;background:none;border:none;color:var(--slate-light);font-size:13px;cursor:pointer;margin-top:8px" onclick="goToStep(1)">← Back</button>
+              </div>
+
+              <!-- STEP 3 -->
+              <div class="wizard-step" id="wizard-step-3">
+                <div class="review-card">
+                  <div class="review-title">Evidence Summary</div>
+                  <div style="display:flex;gap:10px;margin-bottom:10px">
+                    <div style="width:60px;height:40px;border-radius:6px;overflow:hidden;flex-shrink:0;background:#1a2820">
+                      <svg width="60" height="40" viewBox="0 0 60 40" xmlns="http://www.w3.org/2000/svg"><rect width="60" height="40" fill="#2a3520"/><rect x="10" y="20" width="40" height="15" fill="#1a2010"/><ellipse cx="30" cy="22" rx="18" ry="5" fill="#0f1a0a" opacity="0.8"/><rect x="20" y="14" width="12" height="8" rx="2" fill="#5c3a1e"/><rect x="10" y="22" width="40" height="3" rx="1.5" fill="#3a2812"/></svg>
+                    </div>
+                    <div>
+                      <div style="display:flex;flex-wrap:wrap;gap:4px">
+                        <span class="type-chip">🏗️ Illegal Excavation</span>
+                      </div>
+                      <div style="font-size:11px;color:var(--slate-light);margin-top:4px">1 media file attached</div>
+                    </div>
+                  </div>
+                  <div class="review-row"><span class="review-key">📍 Location</span><span class="review-val">5.5557°N, 2.0471°W</span></div>
+                  <div class="review-row"><span class="review-key">📅 Timestamp</span><span class="review-val">24 May 2026, 10:42 GMT</span></div>
+                  <div class="review-row"><span class="review-key">🛡️ Anonymity</span><span class="review-val">Anonymous ✓</span></div>
+                  <div class="hash-line">
+                    <span>SHA-256: a3f8c2d1...9a9f6</span>
+                    <span style="cursor:pointer;color:var(--slate-light)" onclick="showToast('Hash copied to clipboard','success')">📋</span>
+                  </div>
+                </div>
+
+                <div class="legal-card">
+                  <div class="legal-text">By submitting, you confirm this evidence is truthful. False reports may constitute a criminal offence under Ghana's Electronic Communications Act, 2008 (Act 775).</div>
+                  <label class="legal-checkbox-row">
+                    <input type="checkbox" id="legal-confirm" onchange="toggleSubmitBtn()">
+                    <span class="legal-checkbox-label">I confirm this report is accurate and truthful</span>
+                  </label>
+                </div>
+
+                <button class="btn-primary" id="btn-submit" onclick="submitReport()" disabled>🔒 Submit Report Securely</button>
+                <button style="width:100%;padding:10px;background:none;border:none;color:var(--slate-light);font-size:13px;cursor:pointer;margin-top:8px" onclick="goToStep(2)">← Back</button>
+              </div>
+            </div>
+
+            <!-- SUCCESS OVERLAY -->
+            <div class="success-overlay" id="success-overlay">
+              <div class="confetti-container" id="confetti"></div>
+              <svg class="success-checkmark" viewBox="0 0 80 80">
+                <circle cx="40" cy="40" r="36" fill="rgba(255,255,255,0.1)" stroke="rgba(255,255,255,0.3)" stroke-width="2"/>
+                <path id="check-path" d="M22 40 L34 52 L58 28" fill="none" stroke="white" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"
+                  stroke-dasharray="50" stroke-dashoffset="50">
+                  <animate attributeName="stroke-dashoffset" from="50" to="0" dur="0.6s" begin="0.2s" fill="freeze"/>
+                </path>
+              </svg>
+              <div class="success-title">Report Submitted</div>
+              <div class="success-ref">RPT-2026-00447</div>
+              <div class="success-note">Save this number — you'll need it to track your report.</div>
+              <div class="success-note">An SMS confirmation is on its way to your number.</div>
+              <div class="success-btns">
+                <button class="btn-success-primary" onclick="switchTab('my-reports');hideSuccess()">📋 Track This Report</button>
+                <button class="btn-success-secondary" onclick="resetReport();hideSuccess()">📷 Report Another</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- MY REPORTS TAB -->
+          <div class="tab-panel" id="tab-my-reports">
+            <div class="reports-search-bar">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--slate-light)" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+              <input type="text" placeholder="Search by reference number...">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--slate-light)" stroke-width="2"><line x1="4" y1="6" x2="20" y2="6"/><line x1="8" y1="12" x2="16" y2="12"/><line x1="10" y1="18" x2="14" y2="18"/></svg>
+            </div>
+            <div class="status-filter-row">
+              <div class="filter-chip active">All (4)</div>
+              <div class="filter-chip">Active (2)</div>
+              <div class="filter-chip">Escalated (1)</div>
+              <div class="filter-chip">Closed (1)</div>
+            </div>
+
+            <!-- Report 1 - Expandable -->
+            <div class="report-card" id="rpt-card-441">
+              <div class="report-card-header" onclick="toggleReportDetail('441')">
+                <div style="display:flex;align-items:center;gap:8px">
+                  <span class="pill pill-high">HIGH</span>
+                  <span class="report-card-id">RPT-2026-00441</span>
+                </div>
+                <span class="report-card-date">24 May</span>
+              </div>
+              <div class="report-card-body">
+                <div class="report-card-location">Chemical dumping, Pra River, Tarkwa</div>
+                <div class="chips-row"><span class="type-chip">☠️ Chemical Dumping</span></div>
+                <div class="report-card-footer">
+                  <span class="pill pill-escalated">ESCALATED</span>
+                  <span style="color:var(--slate-light);font-size:18px">›</span>
+                </div>
+              </div>
+              <div class="timeline-detail" id="detail-441">
+                <div style="font-size:12px;font-weight:800;color:var(--slate);margin-bottom:12px">Status Timeline</div>
+                <div class="timeline-item">
+                  <div class="timeline-dot complete">✓</div>
+                  <div><div class="timeline-text">RECEIVED</div><div class="timeline-sub">24 May 2026, 08:14 — Report received and logged</div></div>
+                </div>
+                <div class="timeline-item">
+                  <div class="timeline-dot complete">✓</div>
+                  <div><div class="timeline-text">HASH VERIFIED</div><div class="timeline-sub">24 May 2026, 08:16 — Cryptographic integrity confirmed</div></div>
+                </div>
+                <div class="timeline-item">
+                  <div class="timeline-dot complete">✓</div>
+                  <div><div class="timeline-text">UNDER REVIEW</div><div class="timeline-sub">24 May 2026, 11:30 — Compliance analyst reviewing</div></div>
+                </div>
+                <div class="timeline-item">
+                  <div class="timeline-dot complete">✓</div>
+                  <div><div class="timeline-text">ESCALATED</div><div class="timeline-sub">24 May 2026, 14:45 — Referred to EPA</div></div>
+                </div>
+                <div class="timeline-item">
+                  <div class="timeline-dot pending-pulse" style="font-size:9px;color:var(--amber)">⏳</div>
+                  <div><div class="timeline-text" style="color:var(--amber)">ENFORCEMENT</div><div class="timeline-sub">Pending — Awaiting field inspection</div></div>
+                </div>
+                <div class="hash-cert">
+                  <div class="hash-cert-row">
+                    <span class="hash-cert-label">SHA-256</span>
+                    <span class="verified-badge">✓ VERIFIED</span>
+                  </div>
+                  <div class="hash-cert-val">a3f8c2d1...9a9f6</div>
+                  <div class="hash-cert-row" style="margin-top:6px">
+                    <span class="hash-cert-label">Blockchain TX</span>
+                    <span class="hash-cert-val">0x4f2a9e3c...</span>
+                  </div>
+                  <button style="width:100%;margin-top:10px;padding:8px;background:var(--green-dark);color:white;border:none;border-radius:8px;font-family:'DM Sans',sans-serif;font-size:12px;font-weight:700;cursor:pointer" onclick="showToast('Certificate download starting...','amber')">↓ Download Certificate</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="report-card">
+              <div class="report-card-header">
+                <div style="display:flex;align-items:center;gap:8px">
+                  <span class="pill pill-critical">CRITICAL</span>
+                  <span class="report-card-id">RPT-2026-00438</span>
+                </div>
+                <span class="report-card-date">24 May</span>
+              </div>
+              <div class="report-card-body">
+                <div class="report-card-location">Illegal excavator, Birim River, Obuasi</div>
+                <div class="chips-row"><span class="type-chip">🏗️ Illegal Excavation</span></div>
+                <div class="report-card-footer">
+                  <span class="pill pill-review">UNDER REVIEW</span>
+                  <span style="color:var(--slate-light);font-size:18px">›</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="report-card">
+              <div class="report-card-header">
+                <div style="display:flex;align-items:center;gap:8px">
+                  <span class="pill pill-high">HIGH</span>
+                  <span class="report-card-id">RPT-2026-00435</span>
+                </div>
+                <span class="report-card-date">23 May</span>
+              </div>
+              <div class="report-card-body">
+                <div class="report-card-location">Mercury discharge, stream near Bogoso</div>
+                <div class="chips-row"><span class="type-chip">💧 River Contamination</span></div>
+                <div class="report-card-footer">
+                  <span class="pill pill-verified">VERIFIED</span>
+                  <span style="color:var(--slate-light);font-size:18px">›</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="report-card">
+              <div class="report-card-header">
+                <div style="display:flex;align-items:center;gap:8px">
+                  <span class="pill pill-low">LOW</span>
+                  <span class="report-card-id">RPT-2026-00421</span>
+                </div>
+                <span class="report-card-date">21 May</span>
+              </div>
+              <div class="report-card-body">
+                <div class="report-card-location">Land clearing, forest buffer, Prestea</div>
+                <div class="chips-row"><span class="type-chip">🌳 Forest Destruction</span></div>
+                <div class="report-card-footer">
+                  <span class="pill pill-closed">CLOSED</span>
+                  <span style="color:var(--slate-light);font-size:18px">›</span>
+                </div>
+              </div>
+            </div>
+            <div style="height:20px"></div>
+          </div>
+
+          <!-- GUARDIAN TAB -->
+          <div class="tab-panel" id="tab-guardian">
+            <div class="guardian-hero">
+              <div class="guardian-counter" id="guardian-counter">0</div>
+              <div class="guardian-pts-label">Guardian Points</div>
+              <div style="margin:12px auto;width:72px">
+                <svg viewBox="0 0 72 72" xmlns="http://www.w3.org/2000/svg">
+                  <circle cx="36" cy="36" r="30" fill="#6b3a1f" stroke="#C49A2B" stroke-width="3"/>
+                  <path d="M36 16 L39 26 L50 26 L41 33 L44 44 L36 38 L28 44 L31 33 L22 26 L33 26 Z" fill="#C49A2B"/>
+                  <circle cx="36" cy="36" r="10" fill="none" stroke="rgba(196,154,43,0.4)" stroke-width="2"/>
+                  <text x="36" y="55" text-anchor="middle" font-family="DM Sans" font-size="8" font-weight="800" fill="#C49A2B">BRONZE</text>
+                </svg>
+              </div>
+              <div style="font-size:13px;color:rgba(255,255,255,0.7);margin-bottom:4px">🥉 Bronze Guardian</div>
+              <div class="progress-wrap">
+                <div class="progress-bar-bg">
+                  <div class="progress-bar-gold" style="--pct:68%;width:68%"></div>
+                </div>
+                <div class="progress-label">160 pts to Silver Guardian</div>
+              </div>
+              <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-top:14px">
+                <div style="text-align:center"><div style="font-size:22px;font-weight:800;color:white">4</div><div style="font-size:10px;color:rgba(255,255,255,0.5)">Submitted</div></div>
+                <div style="text-align:center"><div style="font-size:22px;font-weight:800;color:white">2</div><div style="font-size:10px;color:rgba(255,255,255,0.5)">Verified</div></div>
+                <div style="text-align:center"><div style="font-size:22px;font-weight:800;color:white">1</div><div style="font-size:10px;color:rgba(255,255,255,0.5)">Action</div></div>
+              </div>
+            </div>
+
+            <div class="rank-tiers">
+              <div class="rank-card current">
+                <div class="rank-icon">🥉</div>
+                <div class="rank-name">Bronze</div>
+                <div class="rank-range">0 – 499 pts</div>
+                <div class="rank-benefit">Community Watchdog</div>
+              </div>
+              <div class="rank-card locked">
+                <div class="rank-icon">🥈</div>
+                <div class="rank-name">Silver</div>
+                <div class="rank-range">500 – 1,499 pts</div>
+                <div class="rank-benefit">River Defender · Priority support</div>
+              </div>
+              <div class="rank-card locked">
+                <div class="rank-icon">🥇</div>
+                <div class="rank-name">Gold</div>
+                <div class="rank-range">1,500 – 2,999 pts</div>
+                <div class="rank-benefit">Land Guardian · rCOMSDEP briefings</div>
+              </div>
+              <div class="rank-card locked">
+                <div class="rank-icon">💎</div>
+                <div class="rank-name">Platinum</div>
+                <div class="rank-range">3,000+ pts</div>
+                <div class="rank-benefit">Environmental Champion · Advisory board</div>
+              </div>
+            </div>
+
+            <div class="points-breakdown">
+              <div class="points-breakdown-header" onclick="toggleBreakdown()">
+                <span class="points-breakdown-title">Points Breakdown</span>
+                <span id="breakdown-arrow">▸</span>
+              </div>
+              <div id="breakdown-items" style="display:none">
+                <div class="points-item"><span class="points-action">Submit a report</span><span class="points-val positive">+10 pts</span></div>
+                <div class="points-item"><span class="points-action">Report verified by analyst</span><span class="points-val positive">+30 pts</span></div>
+                <div class="points-item"><span class="points-action">Report leads to enforcement</span><span class="points-val positive">+100 pts</span></div>
+                <div class="points-item"><span class="points-action">Accuracy bonus from analyst</span><span class="points-val positive">+50 pts</span></div>
+                <div class="points-item"><span class="points-action">Confirmed false report</span><span class="points-val negative">−50 pts</span></div>
+              </div>
+            </div>
+
+            <div class="leaderboard">
+              <div class="leaderboard-title">📍 Tarkwa, Western Region</div>
+              <div class="lb-row gold-row">
+                <span class="lb-rank">1</span>
+                <span style="font-size:16px">🥇</span>
+                <span class="lb-name">Kwame O.</span>
+                <span class="lb-pts">1,840 pts</span>
+                <span class="pill pill-low" style="font-size:9px">GOLD</span>
+              </div>
+              <div class="lb-row silver-row">
+                <span class="lb-rank">2</span>
+                <span style="font-size:16px">🥈</span>
+                <span class="lb-name">Ama B.</span>
+                <span class="lb-pts">920 pts</span>
+                <span class="pill pill-review" style="font-size:9px">SILVER</span>
+              </div>
+              <div class="lb-row bronze-row you">
+                <span class="lb-rank">3</span>
+                <span style="font-size:16px">🥉</span>
+                <span class="lb-name">Akosua M. <span style="font-size:10px;color:var(--green-med);font-weight:800">YOU</span></span>
+                <span class="lb-pts">340 pts</span>
+              </div>
+              <div class="lb-row">
+                <span class="lb-rank">4</span>
+                <span style="font-size:16px;opacity:0.3">○</span>
+                <span class="lb-name">Kofi T.</span>
+                <span class="lb-pts" style="color:var(--slate-light)">280 pts</span>
+              </div>
+              <div class="lb-row">
+                <span class="lb-rank">5</span>
+                <span style="font-size:16px;opacity:0.3">○</span>
+                <span class="lb-name">Anonymous</span>
+                <span class="lb-pts" style="color:var(--slate-light)">210 pts</span>
+              </div>
+            </div>
+
+            <div class="national-stats">
+              <div class="national-stats-title">National Guardians Network</div>
+              <div class="national-stats-main">🌍 3,841 Guardians active across Ghana</div>
+              <div class="national-stats-sub">247 reports filed this month · 34 enforcement actions triggered</div>
+            </div>
+          </div>
+
+          <!-- LEARN TAB -->
+          <div class="tab-panel" id="tab-learn">
+            <div class="learn-header">
+              <div class="learn-title">Learn & Protect</div>
+              <div class="lang-pills">
+                <div class="lang-pill active">EN</div>
+                <div class="lang-pill" onclick="showToast('Twi translation coming soon','amber')">TW</div>
+                <div class="lang-pill" onclick="showToast('Fante translation coming soon','amber')">FA</div>
+                <div class="lang-pill" onclick="showToast('Hausa translation coming soon','amber')">HA</div>
+                <div class="lang-pill" onclick="showToast('Dagbani translation coming soon','amber')">DAG</div>
+              </div>
+              <div class="learn-progress-wrap">
+                <div class="learn-progress-label" style="color:rgba(255,255,255,0.7);font-size:12px;font-weight:600">3 of 8 modules completed</div>
+                <div class="learn-progress-bar"><div class="learn-progress-fill"></div></div>
+              </div>
+            </div>
+
+            <div style="padding:12px 16px 0">
+              <div class="module-card" style="border-left:4px solid var(--green-med)">
+                <div class="module-card-header">
+                  <div><div class="module-title">1. What is Galamsey?</div><div class="module-meta"><span class="module-tag">Basics</span><span class="module-time">⏱ 60s</span></div></div>
+                  <span class="module-badge-complete">✅ Complete</span>
+                </div>
+              </div>
+              <div class="module-card" style="border-left:4px solid var(--green-med)">
+                <div class="module-card-header">
+                  <div><div class="module-title">2. How to identify illegal mining</div><div class="module-meta"><span class="module-tag">Field Guide</span><span class="module-time">⏱ 90s</span></div></div>
+                  <span class="module-badge-complete">✅ Complete</span>
+                </div>
+              </div>
+              <div class="module-card" style="border-left:4px solid var(--green-med)">
+                <div class="module-card-header">
+                  <div><div class="module-title">3. Reporting safely — protecting yourself</div><div class="module-meta"><span class="module-tag">Safety</span><span class="module-time">⏱ 75s</span></div></div>
+                  <span class="module-badge-complete">✅ Complete</span>
+                </div>
+              </div>
+              <div class="module-card in-progress" onclick="openVideoModal()">
+                <div class="module-card-header">
+                  <div><div class="module-title">4. What happens after you report?</div><div class="module-meta"><span class="module-tag">Process</span><span class="module-time">⏱ 85s</span></div></div>
+                  <span class="module-badge-progress">🔥 IN PROGRESS</span>
+                </div>
+                <div class="module-progress"><div class="module-progress-fill" style="width:40%"></div></div>
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px">
+                  <span style="font-size:11px;color:var(--gold)">40% complete</span>
+                  <button style="padding:5px 14px;background:var(--green-dark);color:white;border:none;border-radius:20px;font-family:'DM Sans',sans-serif;font-size:12px;font-weight:700;cursor:pointer">Continue →</button>
+                </div>
+              </div>
+              <div class="module-card locked">
+                <div class="module-card-header">
+                  <div><div class="module-title">5. Your rights under Ghana's Environmental Law</div><div class="module-meta"><span class="module-tag">Law & Rights</span><span class="module-time">⏱ 110s</span></div></div>
+                  <span class="lock-icon">🔒</span>
+                </div>
+              </div>
+              <div class="module-card locked">
+                <div class="module-card-header">
+                  <div><div class="module-title">6. How SHA-256 makes evidence court-admissible</div><div class="module-meta"><span class="module-tag">Technology</span><span class="module-time">⏱ 90s</span></div></div>
+                  <span class="lock-icon">🔒</span>
+                </div>
+              </div>
+              <div class="module-card locked">
+                <div class="module-card-header">
+                  <div><div class="module-title">7. Mercury contamination and your health</div><div class="module-meta"><span class="module-tag">Health & Safety</span><span class="module-time">⏱ 120s</span></div></div>
+                  <span class="lock-icon">🔒</span>
+                </div>
+              </div>
+              <div class="module-card locked">
+                <div class="module-card-header">
+                  <div><div class="module-title">8. rCOMSDEP: How we protect your community</div><div class="module-meta"><span class="module-tag">About</span><span class="module-time">⏱ 65s</span></div></div>
+                  <span class="lock-icon">🔒</span>
+                </div>
+              </div>
+            </div>
+            <div style="height:20px"></div>
+          </div>
+        </div>
+
+        <!-- BOTTOM NAV -->
+        <nav class="citizen-bottom-nav">
+          <button class="nav-tab active" id="nav-home" onclick="switchTab('home')">
+            <span class="nav-icon">🏠</span>
+            <span class="nav-label">Home</span>
+          </button>
+          <button class="nav-tab" id="nav-report" onclick="switchTab('report')">
+            <span class="nav-icon">📷</span>
+            <span class="nav-label">Report</span>
+          </button>
+          <button class="nav-tab" id="nav-my-reports" onclick="switchTab('my-reports')">
+            <span class="nav-icon">📋</span>
+            <span class="nav-label">My Reports</span>
+          </button>
+          <button class="nav-tab" id="nav-guardian" onclick="switchTab('guardian')">
+            <span class="nav-icon">⭐</span>
+            <span class="nav-label">Guardian</span>
+          </button>
+          <button class="nav-tab" id="nav-learn" onclick="switchTab('learn')">
+            <span class="nav-icon">📚</span>
+            <span class="nav-label">Learn</span>
+          </button>
+        </nav>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== ADMIN SURFACE ===== -->
+<div id="admin-surface" class="surface" style="flex-direction:column">
+
+  <!-- ADMIN HEADER -->
+  <div class="admin-header">
+    <div class="admin-header-left">
+      <svg width="24" height="24" viewBox="0 0 28 28" fill="none">
+        <path d="M14 2L18 8L26 6L22 13L26 20L18 18L14 26L10 18L2 20L6 13L2 6L10 8L14 2Z" fill="#C49A2B" opacity="0.9"/>
+        <circle cx="14" cy="13" r="4" fill="white"/>
+      </svg>
+      <span class="admin-wordmark">EagleEye Compliance Portal</span>
+    </div>
+    <div class="admin-header-center">
+      <div class="admin-live-dot"></div>
+      <span id="admin-clock">--:--:--</span>
+      <span style="color:rgba(255,255,255,0.4)">·</span>
+      <span>Accra, GMT+0</span>
+      <span style="color:rgba(255,255,255,0.4)">·</span>
+      <span id="admin-date">--</span>
+    </div>
+    <div class="admin-header-right">
+      <span class="admin-user-label">Efua Boateng · Analyst</span>
+      <div class="admin-avatar">EB</div>
+      <div class="admin-bell" onclick="showToast('3 new notifications','amber')">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.75)" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+        <div class="admin-bell-badge">3</div>
+      </div>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.6)" stroke-width="2" style="cursor:pointer" onclick="showToast('Logged out','success')"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+    </div>
+  </div>
+
+  <div class="admin-body">
+    <!-- SIDEBAR -->
+    <div class="admin-sidebar">
+      <nav class="sidebar-nav">
+        <button class="sidebar-item active" id="sidebar-overview" onclick="switchAdminView('overview')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
+          Overview
+        </button>
+        <button class="sidebar-item" id="sidebar-reports" onclick="switchAdminView('reports')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
+          Reports Feed
+        </button>
+        <button class="sidebar-item" id="sidebar-map" onclick="switchAdminView('map')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg>
+          Intelligence Map
+        </button>
+        <button class="sidebar-item" id="sidebar-hash" onclick="switchAdminView('hash')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          Hash Verification
+        </button>
+        <button class="sidebar-item" id="sidebar-coop" onclick="switchAdminView('coop')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+          Cooperative Scores
+        </button>
+        <button class="sidebar-item" id="sidebar-analytics" onclick="switchAdminView('analytics')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+          Analytics
+        </button>
+        <div class="sidebar-divider"></div>
+        <button class="sidebar-item" onclick="showToast('Settings panel opening...','amber')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          Settings
+        </button>
+      </nav>
+      <div class="sidebar-footer">
+        <div class="sidebar-footer-label">rCOMSDEP Secretariat · Accra<br>EagleEye v1.0 · Secure Build</div>
+      </div>
+    </div>
+
+    <!-- MAIN CONTENT -->
+    <div class="admin-main">
+
+      <!-- ===== OVERVIEW VIEW ===== -->
+      <div class="admin-view active" id="view-overview">
+        <div class="alert-banner" id="alert-banner">
+          <div class="alert-banner-text">⚠️ 3 CRITICAL reports require immediate attention — Western Region</div>
+          <div class="alert-banner-right">
+            <span class="alert-link" onclick="switchAdminView('reports')">Review Now →</span>
+            <button class="alert-dismiss" onclick="document.getElementById('alert-banner').style.display='none'">✕</button>
+          </div>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi-card green">
+            <div class="kpi-label">Total Reports</div>
+            <div class="kpi-value" data-target="247" data-animated="false">0</div>
+            <div class="kpi-sub"><span class="positive">+12% </span> vs last month</div>
+          </div>
+          <div class="kpi-card gold">
+            <div class="kpi-label">Verified Reports</div>
+            <div class="kpi-value" data-target="189" data-animated="false">0</div>
+            <div class="kpi-sub">77% verification rate</div>
+          </div>
+          <div class="kpi-card blue">
+            <div class="kpi-label">Enforcement Actions</div>
+            <div class="kpi-value" data-target="34" data-animated="false">0</div>
+            <div class="kpi-sub"><span class="positive">+4 this week ⭐</span></div>
+          </div>
+          <div class="kpi-card green">
+            <div class="kpi-label">Active Reporters</div>
+            <div class="kpi-value" data-target="3841" data-animated="false">0</div>
+            <div class="kpi-sub"><span class="positive">+341 this month</span></div>
+          </div>
+          <div class="kpi-card amber">
+            <div class="kpi-label">Avg Triage Time</div>
+            <div class="kpi-value">18.4<span style="font-size:16px">h</span></div>
+            <div class="kpi-sub">Target &lt;24h ✓</div>
+          </div>
+          <div class="kpi-card green">
+            <div class="kpi-label">Hash Integrity</div>
+            <div class="kpi-value">100<span style="font-size:16px">%</span></div>
+            <div class="kpi-sub">0 tamper attempts ✓</div>
+          </div>
+        </div>
+
+        <div class="two-col">
+          <div class="panel-card">
+            <div class="panel-title">Live Reports Feed</div>
+            <table class="reports-mini-table">
+              <thead><tr><th>Severity</th><th>ID</th><th>Location</th><th>Time</th><th>Status</th><th>Action</th></tr></thead>
+              <tbody>
+                <tr><td><span class="pill pill-critical" style="font-size:10px">CRITICAL</span></td><td class="id-cell" style="font-size:10px">RPT-438</td><td style="font-size:12px">Birim R., Obuasi</td><td style="font-size:11px;color:var(--slate-light)">09:11</td><td><span class="pill pill-review" style="font-size:10px">REVIEW</span></td><td><span class="review-link" onclick="openSlidePanel('438')">Review</span></td></tr>
+                <tr><td><span class="pill pill-high" style="font-size:10px">HIGH</span></td><td class="id-cell" style="font-size:10px">RPT-441</td><td style="font-size:12px">Pra R., Tarkwa</td><td style="font-size:11px;color:var(--slate-light)">08:14</td><td><span class="pill pill-escalated" style="font-size:10px">ESCALATED</span></td><td><span class="review-link" onclick="openSlidePanel('441')">View</span></td></tr>
+                <tr><td><span class="pill pill-high" style="font-size:10px">HIGH</span></td><td class="id-cell" style="font-size:10px">RPT-435</td><td style="font-size:12px">Bogoso stream</td><td style="font-size:11px;color:var(--slate-light)">15:33</td><td><span class="pill pill-verified" style="font-size:10px">VERIFIED</span></td><td><span class="review-link" onclick="openSlidePanel('435')">View</span></td></tr>
+                <tr><td><span class="pill pill-medium" style="font-size:10px">MEDIUM</span></td><td class="id-cell" style="font-size:10px">RPT-429</td><td style="font-size:12px">R. Ankobra</td><td style="font-size:11px;color:var(--slate-light)">11:04</td><td><span class="pill pill-received" style="font-size:10px">RECEIVED</span></td><td><span class="review-link" onclick="openSlidePanel('429')">Review</span></td></tr>
+                <tr><td><span class="pill pill-low" style="font-size:10px">LOW</span></td><td class="id-cell" style="font-size:10px">RPT-421</td><td style="font-size:12px">Prestea forest</td><td style="font-size:11px;color:var(--slate-light)">07:55</td><td><span class="pill pill-closed" style="font-size:10px">CLOSED</span></td><td><span class="review-link" onclick="openSlidePanel('421')">View</span></td></tr>
+              </tbody>
+            </table>
+            <div class="panel-footer" onclick="switchAdminView('reports')">View All 247 Reports →</div>
+          </div>
+          <div class="panel-card">
+            <div class="panel-title">Severity Breakdown</div>
+            <canvas id="donut-chart" height="180"></canvas>
+          </div>
+        </div>
+
+        <div class="three-col">
+          <div class="panel-card">
+            <div class="panel-title">Reports by Region</div>
+            <canvas id="region-chart" height="180"></canvas>
+          </div>
+          <div class="panel-card">
+            <div class="panel-title">Recent Enforcement</div>
+            <div class="enforcement-item">
+              <div class="enforcement-dot" style="background:var(--danger)"></div>
+              <div><div class="enforcement-title">EPA Field Dispatch — Tarkwa</div><div class="enforcement-meta">24 May · RPT-441 · 12 officers deployed</div></div>
+            </div>
+            <div class="enforcement-item">
+              <div class="enforcement-dot" style="background:var(--amber)"></div>
+              <div><div class="enforcement-title">Minerals Commission Notice — Bogoso</div><div class="enforcement-meta">23 May · RPT-435 · Licence review ordered</div></div>
+            </div>
+            <div class="enforcement-item">
+              <div class="enforcement-dot" style="background:var(--danger)"></div>
+              <div><div class="enforcement-title">NAIMOS Arrests — Obuasi</div><div class="enforcement-meta">22 May · RPT-438 · 3 operators detained</div></div>
+            </div>
+            <div class="enforcement-item">
+              <div class="enforcement-dot" style="background:var(--green-med)"></div>
+              <div><div class="enforcement-title">EPA Fine Issued — Ankobra</div><div class="enforcement-meta">21 May · RPT-429 · GHS 85,000 fine</div></div>
+            </div>
+          </div>
+          <div class="panel-card">
+            <div class="panel-title">System Status</div>
+            <div class="system-status-item">
+              <div class="system-status-label"><div class="status-dot online"></div>Reporting API</div>
+              <span class="system-status-val online">Online</span>
+            </div>
+            <div class="system-status-item">
+              <div class="system-status-label"><div class="status-dot online"></div>Hash Registry</div>
+              <span class="system-status-val online">Online</span>
+            </div>
+            <div class="system-status-item">
+              <div class="system-status-label"><div class="status-dot online"></div>S3 Object Store (WORM)</div>
+              <span class="system-status-val online">Online</span>
+            </div>
+            <div class="system-status-item">
+              <div class="system-status-label"><div class="status-dot online"></div>Blockchain Anchor</div>
+              <span class="system-status-val online">Synced</span>
+            </div>
+            <div class="system-status-item">
+              <div class="system-status-label"><div class="status-dot online"></div>SMS Gateway</div>
+              <span class="system-status-val online">Online</span>
+            </div>
+            <div class="system-status-item">
+              <div class="system-status-label"><div class="status-dot degraded"></div>USSD Service</div>
+              <span class="system-status-val degraded">Degraded</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===== REPORTS FEED VIEW ===== -->
+      <div class="admin-view" id="view-reports">
+        <div class="feed-toolbar">
+          <div class="feed-toolbar-left">
+            <div class="feed-title">Reports Feed</div>
+            <span class="feed-count">247 reports</span>
+          </div>
+          <div class="feed-toolbar-right">
+            <input class="feed-search" type="text" placeholder="Search reports...">
+            <select class="feed-select"><option>All Severities</option><option>Critical</option><option>High</option><option>Medium</option><option>Low</option></select>
+            <select class="feed-select"><option>All Regions</option><option>Western</option><option>Ashanti</option><option>W. North</option></select>
+            <select class="feed-select"><option>All Statuses</option><option>Received</option><option>Under Review</option><option>Verified</option><option>Escalated</option><option>Closed</option></select>
+            <button class="export-btn" onclick="showToast('⏳ Generating CSV export...','amber')">Export CSV</button>
+          </div>
+        </div>
+        <div class="filter-chips-row">
+          <div class="active-filter-chip">Western Region <span class="filter-chip-remove" onclick="this.parentElement.remove()">✕</span></div>
+          <div class="active-filter-chip">HIGH & CRITICAL <span class="filter-chip-remove" onclick="this.parentElement.remove()">✕</span></div>
+        </div>
+        <div class="data-table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th><input type="checkbox" onchange="toggleAllCheckboxes(this)"></th>
+                <th>#</th><th>Severity</th><th>Report ID</th><th>Location</th><th>Type</th><th>Reporter</th><th>Submitted</th><th>Status</th><th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr class="critical-row">
+                <td><input type="checkbox" class="row-checkbox" onchange="updateBulkBar()"></td>
+                <td style="font-weight:700;color:var(--slate)">1</td>
+                <td><span class="pill pill-critical">CRITICAL</span></td>
+                <td class="id-cell">RPT-2026-00438</td>
+                <td>Birim R., Obuasi</td>
+                <td>Illegal Excavation</td>
+                <td>Anonymous</td>
+                <td style="white-space:nowrap">24 May 09:11</td>
+                <td><span class="pill pill-review">UNDER REVIEW</span></td>
+                <td>
+                  <button class="action-link" onclick="openSlidePanel('438')">Review</button>
+                  <button class="action-link" onclick="showToast('Escalating to EPA...','amber')">Escalate</button>
+                </td>
+              </tr>
+              <tr>
+                <td><input type="checkbox" class="row-checkbox" onchange="updateBulkBar()"></td>
+                <td style="font-weight:700;color:var(--slate)">2</td>
+                <td><span class="pill pill-high">HIGH</span></td>
+                <td class="id-cell">RPT-2026-00441</td>
+                <td>Pra R., Tarkwa</td>
+                <td>Chemical Dumping</td>
+                <td>Akosua M.</td>
+                <td style="white-space:nowrap">24 May 08:14</td>
+                <td><span class="pill pill-escalated">ESCALATED</span></td>
+                <td>
+                  <button class="action-link" onclick="openSlidePanel('441')">View</button>
+                  <button class="action-link" onclick="showToast('Assigning report...','amber')">Assign</button>
+                </td>
+              </tr>
+              <tr>
+                <td><input type="checkbox" class="row-checkbox" onchange="updateBulkBar()"></td>
+                <td style="font-weight:700;color:var(--slate)">3</td>
+                <td><span class="pill pill-high">HIGH</span></td>
+                <td class="id-cell">RPT-2026-00435</td>
+                <td>Bogoso stream</td>
+                <td>Mercury Discharge</td>
+                <td>Yaw K.</td>
+                <td style="white-space:nowrap">23 May 15:33</td>
+                <td><span class="pill pill-verified">VERIFIED</span></td>
+                <td>
+                  <button class="action-link" onclick="openSlidePanel('435')">View</button>
+                  <button class="action-link" onclick="showToast('Closing report...','amber')">Close</button>
+                </td>
+              </tr>
+              <tr>
+                <td><input type="checkbox" class="row-checkbox" onchange="updateBulkBar()"></td>
+                <td style="font-weight:700;color:var(--slate)">4</td>
+                <td><span class="pill pill-medium">MEDIUM</span></td>
+                <td class="id-cell">RPT-2026-00429</td>
+                <td>R. Ankobra</td>
+                <td>Unlicensed Dredger</td>
+                <td>Anonymous</td>
+                <td style="white-space:nowrap">22 May 11:04</td>
+                <td><span class="pill pill-received">RECEIVED</span></td>
+                <td>
+                  <button class="action-link" onclick="openSlidePanel('429')">Review</button>
+                  <button class="action-link" onclick="showToast('Escalating to EPA...','amber')">Escalate</button>
+                </td>
+              </tr>
+              <tr>
+                <td><input type="checkbox" class="row-checkbox" onchange="updateBulkBar()"></td>
+                <td style="font-weight:700;color:var(--slate)">5</td>
+                <td><span class="pill pill-low">LOW</span></td>
+                <td class="id-cell">RPT-2026-00421</td>
+                <td>Prestea forest</td>
+                <td>Land Clearing</td>
+                <td>Fatima I.</td>
+                <td style="white-space:nowrap">21 May 07:55</td>
+                <td><span class="pill pill-closed">CLOSED</span></td>
+                <td>
+                  <button class="action-link" onclick="openSlidePanel('421')">View</button>
+                  <button class="action-link" onclick="showToast('Reopening report...','amber')">Reopen</button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- ===== MAP VIEW ===== -->
+      <div class="admin-view" id="view-map" style="padding:0">
+        <div id="admin-map-container" style="height:calc(100vh - 116px);border-radius:0;position:relative">
+          <div id="admin-map" style="width:100%;height:100%"></div>
+          <div class="map-float-control">
+            <div class="map-float-title">Intelligence Map</div>
+            <div class="map-float-sub">Live · 247 reports · May 2026</div>
+            <div style="font-size:11px;color:rgba(255,255,255,0.5);margin-bottom:6px;font-weight:700;text-transform:uppercase;letter-spacing:0.4px">Layers</div>
+            <label class="map-layer-item"><input type="checkbox" checked> All Reports</label>
+            <label class="map-layer-item"><input type="checkbox" checked> River Systems</label>
+            <label class="map-layer-item"><input type="checkbox"> Heatmap</label>
+            <label class="map-layer-item"><input type="checkbox"> Cooperative Sites</label>
+            <div style="font-size:11px;color:rgba(255,255,255,0.5);margin:8px 0 6px;font-weight:700;text-transform:uppercase;letter-spacing:0.4px">Severity</div>
+            <label class="map-sev-badge"><input type="checkbox" checked style="accent-color:#DC2626;margin-right:4px"><div class="map-sev-dot" style="background:#DC2626"></div><span>Critical (8)</span></label>
+            <label class="map-sev-badge"><input type="checkbox" checked style="accent-color:#D97706;margin-right:4px"><div class="map-sev-dot" style="background:#D97706"></div><span>High (45)</span></label>
+            <label class="map-sev-badge"><input type="checkbox" checked style="accent-color:#F59E0B;margin-right:4px"><div class="map-sev-dot" style="background:#F59E0B"></div><span>Medium (112)</span></label>
+            <label class="map-sev-badge"><input type="checkbox" checked style="accent-color:#2E7D4F;margin-right:4px"><div class="map-sev-dot" style="background:#2E7D4F"></div><span>Low (82)</span></label>
+          </div>
+          <div class="map-float-stats">
+            <div class="map-stat-line">🔥 Highest Activity: <strong>Western Region — 98 reports</strong></div>
+            <div class="map-stat-line">📊 Most common: <strong>River contamination (34%)</strong></div>
+            <div class="map-stat-line">🕒 Last report: <strong>42 minutes ago</strong></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===== HASH VERIFICATION VIEW ===== -->
+      <div class="admin-view" id="view-hash">
+        <div class="hash-verify-page">
+          <div class="hash-page-title">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="var(--green-dark)" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+            Evidence Integrity Centre
+          </div>
+          <div class="hash-page-sub">SHA-256 cryptographic verification + Ethereum blockchain anchoring · Every byte of evidence is immutably sealed</div>
+
+          <div class="verify-form-card">
+            <label class="verify-form-label">Enter Report ID</label>
+            <input class="verify-form-input" type="text" value="RPT-2026-00441">
+            <label class="verify-form-label">Or paste SHA-256 hash</label>
+            <textarea class="verify-form-hash">a3f8c2d19e4b7a56f0c1e2d8b3a9f4c7e5d2b1a8f3c6e9d0b7a4f1c8e5d3b2a9f6</textarea>
+            <button class="verify-main-btn" id="verify-main-btn" onclick="runHashVerification()">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+              VERIFY INTEGRITY
+            </button>
+          </div>
+
+          <div class="verify-result-card" id="hash-result-card">
+            <svg class="verify-big-check" viewBox="0 0 64 64">
+              <circle cx="32" cy="32" r="28" fill="rgba(255,255,255,0.1)" stroke="rgba(255,255,255,0.3)" stroke-width="2"/>
+              <path id="admin-check" d="M18 32 L28 42 L46 22" fill="none" stroke="#4ade80" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"
+                stroke-dasharray="50" stroke-dashoffset="0"/>
+            </svg>
+            <div class="verify-title">✓ INTEGRITY VERIFIED</div>
+            <div class="verify-data-grid">
+              <div class="verify-data-item"><div class="verify-data-key">SHA-256 Hash</div><div class="verify-data-val">a3f8c2d1...9a9f6</div></div>
+              <div class="verify-data-item"><div class="verify-data-key">File Type</div><div class="verify-data-val">JPEG · 2.4 MB</div></div>
+              <div class="verify-data-item"><div class="verify-data-key">Captured</div><div class="verify-data-val">24 May 2026 08:11:43 UTC</div></div>
+              <div class="verify-data-item"><div class="verify-data-key">Submitted (+88s)</div><div class="verify-data-val">24 May 2026 08:14:02 UTC <span class="verify-data-val match">✓</span></div></div>
+              <div class="verify-data-item"><div class="verify-data-key">GPS Capture</div><div class="verify-data-val">5.5557°N 2.0471°W</div></div>
+              <div class="verify-data-item"><div class="verify-data-key">GPS Submit</div><div class="verify-data-val match">MATCH ✓</div></div>
+              <div class="verify-data-item"><div class="verify-data-key">Blockchain TX</div><div class="verify-data-val">0x4f2a9e3c1b8d7a...</div></div>
+              <div class="verify-data-item"><div class="verify-data-key">Block Height</div><div class="verify-data-val">21,447,993</div></div>
+              <div class="verify-data-item"><div class="verify-data-key">Chain Anchored</div><div class="verify-data-val">24 May 2026 08:42 UTC</div></div>
+              <div class="verify-data-item"><div class="verify-data-key">File Status</div><div class="verify-data-val match">UNALTERED ✓</div></div>
+            </div>
+            <div class="verify-result-btns">
+              <button class="verify-result-btn" onclick="showToast('Hash Certificate PDF downloading...','amber')">↓ Hash Certificate PDF</button>
+              <button class="verify-result-btn" onclick="showToast('Audit log downloading...','amber')">↓ Audit Log</button>
+            </div>
+          </div>
+
+          <div class="audit-table-wrap">
+            <div class="audit-table-title">Complete Audit Trail — RPT-2026-00441</div>
+            <table class="audit-table">
+              <thead><tr><th>Timestamp</th><th>Action</th><th>Actor</th><th>Hash State</th><th>Notes</th></tr></thead>
+              <tbody>
+                <tr><td class="mono">2026-05-24 08:14:02</td><td>Report Received</td><td>System</td><td><span class="hash-badge-ok">✓ INTACT</span></td><td>Auto-ingested via API</td></tr>
+                <tr><td class="mono">2026-05-24 08:14:07</td><td>Hash Computed</td><td>System</td><td><span class="hash-badge-ok">✓ INTACT</span></td><td>SHA-256 fingerprint generated</td></tr>
+                <tr><td class="mono">2026-05-24 08:14:09</td><td>Blockchain Submitted</td><td>System</td><td><span class="hash-badge-ok">✓ INTACT</span></td><td>Anchoring to Ethereum mainnet</td></tr>
+                <tr><td class="mono">2026-05-24 08:42:11</td><td>Blockchain Confirmed</td><td>System</td><td><span class="hash-badge-ok">✓ INTACT</span></td><td>Block #21,447,993 — TX: 0x4f2a...</td></tr>
+                <tr><td class="mono">2026-05-24 11:30:14</td><td>File Opened</td><td>E. Boateng</td><td><span class="hash-badge-ok">✓ INTACT</span></td><td>Analyst review commenced</td></tr>
+                <tr><td class="mono">2026-05-24 11:44:52</td><td>Assigned to Officer</td><td>E. Boateng</td><td><span class="hash-badge-ok">✓ INTACT</span></td><td>Assigned to Kofi Darko, W. Region</td></tr>
+                <tr><td class="mono">2026-05-24 14:45:03</td><td>Escalated → EPA</td><td>E. Boateng</td><td><span class="hash-badge-ok">✓ INTACT</span></td><td>Ref: EPA/2026/441 issued</td></tr>
+                <tr><td class="mono">2026-05-24 14:46:12</td><td>Dossier Exported</td><td>E. Boateng</td><td><span class="hash-badge-ok">✓ INTACT</span></td><td>PDF transmitted to EPA Accra</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===== COOPERATIVE SCORES VIEW ===== -->
+      <div class="admin-view" id="view-coop">
+        <div style="margin-bottom:8px">
+          <div style="font-family:'Playfair Display',serif;font-size:22px;font-weight:700;color:var(--slate);margin-bottom:4px">Cooperative Compliance Scorecard</div>
+          <div style="font-size:13px;color:var(--slate-light)">Transparent scoring drives responsible mining. High scorers unlock rCOMSDEP resources and incentives.</div>
+        </div>
+        <div class="coop-kpi-row">
+          <div class="coop-kpi"><div class="coop-kpi-val">214</div><div class="coop-kpi-label">Cooperatives</div></div>
+          <div class="coop-kpi"><div class="coop-kpi-val" style="color:var(--green-dark)">28</div><div class="coop-kpi-label">A+ Rating</div></div>
+          <div class="coop-kpi"><div class="coop-kpi-val" style="color:var(--danger)">19</div><div class="coop-kpi-label">Failing</div></div>
+          <div class="coop-kpi"><div class="coop-kpi-val">71.4</div><div class="coop-kpi-label">Avg Score</div></div>
+          <div class="coop-kpi"><div class="coop-kpi-val" style="color:var(--green-dark)">82%</div><div class="coop-kpi-label">Compliant</div></div>
+        </div>
+
+        <div class="data-table-wrap">
+          <table class="data-table">
+            <thead><tr><th>Cooperative</th><th>Region</th><th>Score</th><th>Grade</th><th>Violations</th><th>Training</th><th>30-Day Trend</th><th>Actions</th></tr></thead>
+            <tbody>
+              <tr>
+                <td style="font-weight:700;color:var(--slate)">Prestea Community Mining</td>
+                <td>W. Region</td>
+                <td><strong>94/100</strong></td>
+                <td><span class="pill grade-A-plus">A+</span></td>
+                <td style="color:var(--green-med);font-weight:700">0</td>
+                <td>✅</td>
+                <td class="trend-up">↑ +6</td>
+                <td>
+                  <button class="action-link" onclick="openCoopDetail('prestea')">View</button>
+                  <button class="action-link" onclick="showToast('Certificate generating...','success')">Certificate</button>
+                </td>
+              </tr>
+              <tr>
+                <td style="font-weight:700;color:var(--slate)">Tarkwa Gold Cooperative</td>
+                <td>W. Region</td>
+                <td><strong>87/100</strong></td>
+                <td><span class="pill grade-A">A</span></td>
+                <td style="color:var(--slate-mid)">1</td>
+                <td>✅</td>
+                <td class="trend-same">→ 0</td>
+                <td>
+                  <button class="action-link" onclick="openCoopDetail('tarkwa')">View</button>
+                  <button class="action-link" onclick="showToast('Certificate generating...','success')">Certificate</button>
+                </td>
+              </tr>
+              <tr>
+                <td style="font-weight:700;color:var(--slate)">Obuasi Miners United</td>
+                <td>Ashanti</td>
+                <td><strong>72/100</strong></td>
+                <td><span class="pill grade-B">B</span></td>
+                <td style="color:var(--amber)">2</td>
+                <td>✅</td>
+                <td class="trend-up">↑ +4</td>
+                <td><button class="action-link" onclick="openCoopDetail('obuasi')">View</button></td>
+              </tr>
+              <tr>
+                <td style="font-weight:700;color:var(--slate)">Bogoso Earth Workers</td>
+                <td>W. North</td>
+                <td><strong>61/100</strong></td>
+                <td><span class="pill grade-C">C</span></td>
+                <td style="color:var(--amber)">4</td>
+                <td>⏳</td>
+                <td class="trend-down">↓ −3</td>
+                <td>
+                  <button class="action-link" onclick="openCoopDetail('bogoso')">View</button>
+                  <button class="action-link" onclick="showToast('Alert sent to Bogoso Earth Workers','amber')">Alert</button>
+                </td>
+              </tr>
+              <tr style="background:#FFF5F5">
+                <td style="font-weight:700;color:var(--danger);display:flex;align-items:center;gap:6px">🚨 Bibiani Cooperative</td>
+                <td>W. Region</td>
+                <td><strong style="color:var(--danger)">45/100</strong></td>
+                <td><span class="pill grade-D">D</span></td>
+                <td style="color:var(--danger);font-weight:800">7</td>
+                <td>❌</td>
+                <td class="trend-down">↓ −8</td>
+                <td>
+                  <button class="action-link" onclick="openCoopDetail('bibiani')">View</button>
+                  <button class="action-link danger" onclick="showToast('⚠️ Suspension process initiated for Bibiani Cooperative','danger')">Suspend</button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Cooperative Detail Modal -->
+        <div id="coop-modal" style="display:none;margin-top:20px">
+          <div id="coop-detail-content"></div>
+        </div>
+      </div>
+
+      <!-- ===== ANALYTICS VIEW ===== -->
+      <div class="admin-view" id="view-analytics">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;flex-wrap:wrap;gap:10px">
+          <div style="font-family:'Playfair Display',serif;font-size:22px;font-weight:700;color:var(--slate)">Analytics & Intelligence</div>
+          <div class="time-filter-tabs">
+            <button class="time-tab" onclick="setTimeTab(this)">7D</button>
+            <button class="time-tab active" onclick="setTimeTab(this)">30D</button>
+            <button class="time-tab" onclick="setTimeTab(this)">90D</button>
+            <button class="time-tab" onclick="setTimeTab(this)">12M</button>
+            <button class="time-tab" onclick="setTimeTab(this)">Custom</button>
+          </div>
+        </div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px">
+          <div class="chart-card">
+            <div class="chart-title">Report Volume — 12 Months</div>
+            <canvas id="volume-chart" height="180"></canvas>
+          </div>
+          <div class="chart-card">
+            <div class="chart-title">Violations by Type</div>
+            <canvas id="violations-chart" height="180"></canvas>
+          </div>
+        </div>
+
+        <div class="three-col">
+          <div class="chart-card">
+            <div class="chart-title">By Region</div>
+            <canvas id="region-donut" height="160"></canvas>
+          </div>
+          <div class="chart-card">
+            <div class="chart-title">Avg Triage Time by Severity (hours)</div>
+            <canvas id="triage-chart" height="160"></canvas>
+          </div>
+          <div class="chart-card">
+            <div class="chart-title">Reporter Growth</div>
+            <canvas id="growth-chart" height="160"></canvas>
+          </div>
+        </div>
+
+        <div class="ai-insight-row">
+          <div class="insight-card red">
+            <div class="insight-label">🔴 Hotspot Alert</div>
+            <div class="insight-text">Western Region activity +34% in 30 days. Tarkwa and Bogoso corridors show highest incident density.</div>
+            <div class="insight-action" onclick="switchAdminView('map')">→ View on Map</div>
+          </div>
+          <div class="insight-card green">
+            <div class="insight-label">🟢 Positive Trend</div>
+            <div class="insight-text">Report verification rate improved from 71% to 77%. Correlates with launch of educational module 3 for citizen reporters.</div>
+            <div class="insight-action" onclick="switchAdminView('analytics')">→ View Full Analysis</div>
+          </div>
+          <div class="insight-card amber">
+            <div class="insight-label">⚡ Action Required</div>
+            <div class="insight-text">6 Birim River reports pending for over 48 hours. Recommend immediate field dispatch to Obuasi sub-district.</div>
+            <div class="insight-action" onclick="switchAdminView('reports')">→ Open Reports</div>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- end admin-main -->
+  </div><!-- end admin-body -->
+</div><!-- end admin-surface -->
+
+</div><!-- end main-wrap -->
+
+<!-- ===== SLIDE PANEL ===== -->
+<div class="panel-overlay" id="panel-overlay" onclick="closeSlidePanel()"></div>
+<div class="slide-panel" id="slide-panel">
+  <div class="slide-panel-header">
+    <div>
+      <div class="slide-panel-id" id="panel-report-id">RPT-2026-00441</div>
+      <div style="margin-top:6px" id="panel-severity-badge"><span class="pill pill-escalated">ESCALATED</span></div>
+    </div>
+    <button class="slide-panel-close" onclick="closeSlidePanel()">✕</button>
+  </div>
+  <div class="slide-panel-body">
+    <div id="map-panel"></div>
+    <div class="evidence-thumb">
+      <svg width="100%" height="120" viewBox="0 0 420 120" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid slice">
+        <rect width="420" height="120" fill="#2a3520"/>
+        <rect y="65" width="420" height="55" fill="#1a2010"/>
+        <ellipse cx="200" cy="75" rx="160" ry="18" fill="#0f1a0a" opacity="0.8"/>
+        <rect x="150" y="50" width="70" height="30" rx="3" fill="#5c3a1e"/>
+        <rect x="162" y="42" width="46" height="14" rx="2" fill="#6b4422"/>
+        <rect x="140" y="78" width="90" height="10" rx="5" fill="#3a2812"/>
+        <line x1="220" y1="55" x2="265" y2="35" stroke="#8b6040" stroke-width="5" stroke-linecap="round"/>
+        <line x1="265" y1="35" x2="285" y2="60" stroke="#7a5030" stroke-width="4" stroke-linecap="round"/>
+        <ellipse cx="255" cy="25" rx="40" ry="16" fill="#5a5a48" opacity="0.7"/>
+        <rect x="4" y="4" width="70" height="13" rx="2" fill="rgba(0,0,0,0.5)"/>
+        <text x="8" y="14" font-family="monospace" font-size="8" fill="#ff4444">⏺ REC</text>
+        <text x="30" y="14" font-family="monospace" font-size="8" fill="white">24/05/2026</text>
+      </svg>
+    </div>
+
+    <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px" id="panel-type-chips">
+      <span class="type-chip" style="font-size:12px;padding:4px 10px">☠️ Chemical Dumping</span>
+    </div>
+
+    <div class="detail-section-title">Report Details</div>
+    <div class="detail-row"><span class="detail-key">Reporter</span><span class="detail-val" id="panel-reporter">Akosua M.</span></div>
+    <div class="detail-row"><span class="detail-key">Location</span><span class="detail-val" id="panel-location">Pra River, Tarkwa</span></div>
+    <div class="detail-row"><span class="detail-key">Submitted</span><span class="detail-val">24 May 2026, 08:14 UTC</span></div>
+    <div class="detail-row"><span class="detail-key">Coordinates</span><span class="detail-val" style="font-family:'JetBrains Mono',monospace;font-size:11px" id="panel-coords">5.5557°N, 2.0471°W</span></div>
+
+    <div class="hash-verify-card">
+      <div class="detail-section-title" style="margin-top:0">Cryptographic Integrity</div>
+      <div class="hash-display">a3f8c2d19e4b7a56f0c1e2d8b3a9f4c7e5d2b1a8f3c6e9d0b7a4f1c8e5d3b2a9f6</div>
+      <button class="verify-btn" id="panel-verify-btn" onclick="runPanelVerification()">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+        Verify Integrity
+      </button>
+      <div class="verify-result" id="panel-verify-result">
+        <svg width="32" height="32" viewBox="0 0 32 32"><circle cx="16" cy="16" r="14" fill="rgba(255,255,255,0.1)"/><path d="M9 16 L14 21 L23 11" fill="none" stroke="#4ade80" stroke-width="3" stroke-linecap="round"/></svg>
+        <div class="verify-result-text">✓ INTEGRITY VERIFIED</div>
+        <div class="verify-details">File: UNALTERED · GPS: MATCH · Chain: CONFIRMED</div>
+      </div>
+    </div>
+
+    <div class="detail-section-title">Assignment</div>
+    <div class="assign-section">
+      <select class="assign-select">
+        <option>Kofi Darko · Western Region</option>
+        <option>Abena Osei · Ashanti Region</option>
+        <option>Emmanuel Asante · W. North</option>
+        <option>— Unassigned —</option>
+      </select>
+      <div class="priority-row">
+        <div class="priority-opt selected" onclick="selectPriority(this)">🔴 Critical</div>
+        <div class="priority-opt" onclick="selectPriority(this)">🟡 High</div>
+        <div class="priority-opt" onclick="selectPriority(this)">🟢 Standard</div>
+      </div>
+      <textarea class="notes-area" placeholder="Add analyst notes...">Visible discharge into Pra River tributary. Recommend urgent EPA field visit. Photos match GPS coordinates.</textarea>
+    </div>
+  </div>
+  <div class="panel-action-btns">
+    <button class="panel-btn green-btn" onclick="showToast('✅ Report marked as Verified','success')">✅ Mark Verified</button>
+    <div class="btn-row-2">
+      <button class="panel-btn blue-btn" onclick="showToast('✅ Escalated to EPA. Ref: EPA/2026/441','success')">📤 Escalate → EPA</button>
+      <button class="panel-btn amber-btn" onclick="showToast('⏳ Escalating to NAIMOS...','amber')">📤 Escalate → NAIMOS</button>
+    </div>
+    <div class="btn-row-2">
+      <button class="panel-btn slate-btn" onclick="showToast('Report assigned to Kofi Darko','success')">👤 Assign</button>
+      <button class="panel-btn red-btn" onclick="showToast('Report closed','success');closeSlidePanel()">🔒 Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- BULK ACTIONS BAR -->
+<div class="bulk-bar" id="bulk-bar">
+  <span class="bulk-count" id="bulk-count">2 reports selected</span>
+  <button class="bulk-btn" onclick="showToast('Assigning selected reports...','amber')">Assign to Officer</button>
+  <button class="bulk-btn" onclick="showToast('Escalating to EPA...','amber')">Escalate to EPA</button>
+  <button class="bulk-btn" onclick="showToast('Exporting selected reports...','amber')">Export</button>
+</div>
+
+<!-- VIDEO MODAL -->
+<div class="modal-overlay" id="video-modal" onclick="closeVideoModal(event)">
+  <div class="modal-card">
+    <div class="modal-header">
+      <span class="modal-title">Module 4: What happens after you report?</span>
+      <button class="modal-close" onclick="closeVideoModal()">✕</button>
+    </div>
+    <div class="video-player" onclick="playVideo()">
+      <div style="position:absolute;inset:0;background:linear-gradient(180deg,#0d1f12,#1a3525)"></div>
+      <div style="position:absolute;top:10px;left:10px;font-size:10px;color:rgba(255,255,255,0.5);font-family:'JetBrains Mono',monospace">rCOMSDEP · EagleEye Education</div>
+      <div class="play-btn" id="play-btn" style="z-index:1">▶</div>
+    </div>
+    <div class="video-scrubber">
+      <span class="scrubber-time">0:34</span>
+      <div class="scrubber-bar">
+        <div class="scrubber-fill" id="scrubber-fill"></div>
+      </div>
+      <span class="scrubber-time">1:25</span>
+    </div>
+    <div class="modal-body">
+      <div style="font-size:13px;font-weight:700;color:var(--slate);margin-bottom:8px">Key Takeaways</div>
+      <ul class="takeaway-list" style="list-style:none;padding:0">
+        <li>✅ Every report is logged within seconds via the encrypted API</li>
+        <li>✅ Your SHA-256 hash is anchored to Ethereum within 30 minutes</li>
+        <li>✅ A compliance analyst reviews within 18.4 hours on average</li>
+        <li>✅ Critical reports are escalated to EPA and NAIMOS within 4 hours</li>
+        <li>✅ You receive SMS updates at every stage of the process</li>
+      </ul>
+      <button class="btn-mark-complete" onclick="showToast('✅ Module 4 marked complete! +30 Guardian Points earned','success');closeVideoModal()">Mark as Complete</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ===== UTILITY =====
+function $(id){return document.getElementById(id)}
+
+// ===== ROLE SWITCHER =====
+function switchRole(role){
+  document.querySelectorAll('.role-btn').forEach(b=>b.classList.remove('active'));
+  document.querySelectorAll('.surface').forEach(s=>{s.classList.remove('active');s.style.display='none'});
+  $('btn-'+role).classList.add('active');
+  const surface=$(role+'-surface');
+  surface.style.display='flex';
+  setTimeout(()=>surface.classList.add('active'),10);
+
+  if(role==='admin'){
+    setTimeout(()=>{
+      initAdminCharts();
+      initAdminMap();
+    },100);
+  }
+}
+
+// ===== CITIZEN TABS =====
+function switchTab(tab){
+  document.querySelectorAll('.tab-panel').forEach(p=>{p.classList.remove('active')});
+  document.querySelectorAll('.nav-tab').forEach(n=>{n.classList.remove('active')});
+  $('tab-'+tab).classList.add('active');
+  $('nav-'+tab).classList.add('active');
+  if(tab==='guardian') startGuardianCounter();
+  if(tab==='report'){
+    setTimeout(initStep2Map,300);
+  }
+}
+
+// ===== REPORT WIZARD =====
+let mediaCapt=false,violSelected=true,legalChecked=false;
+
+function toggleViolation(el){
+  el.classList.toggle('selected');
+  violSelected=document.querySelectorAll('.violation-chip.selected').length>0;
+  updateStep1Btn();
+}
+
+function captureMedia(){
+  if(mediaCapt)return;
+  mediaCapt=true;
+  $('media-placeholder').style.display='none';
+  $('media-captured').style.display='block';
+  $('media-zone').classList.add('captured');
+  setTimeout(()=>{
+    $('hash-progress-wrap').style.display='none';
+    $('hash-result').style.display='block';
+    updateStep1Btn();
+  },1900);
+}
+
+function updateStep1Btn(){
+  const btn=$('btn-step1-next');
+  if(violSelected&&mediaCapt){
+    btn.disabled=false;
+    btn.classList.add('gold-btn');
+  } else {
+    btn.disabled=true;
+    btn.classList.remove('gold-btn');
+  }
+}
+
+function goToStep(n){
+  document.querySelectorAll('.wizard-step').forEach(s=>s.classList.remove('active'));
+  $('wizard-step-'+n).classList.add('active');
+
+  for(let i=1;i<=3;i++){
+    const circle=$('step-circle-'+i);
+    const label=$('step-label-'+i);
+    circle.classList.remove('active','complete');
+    label.classList.remove('active');
+    if(i<n){circle.classList.add('complete');circle.textContent='✓';}
+    else if(i===n){circle.classList.add('active');if(i<=1)circle.textContent='1';else if(i===2)circle.textContent='2';else circle.textContent='3';}
+    else{circle.textContent=i;}
+  }
+  if(n>1)$('step-line-1-fill').style.width='100%'; else $('step-line-1-fill').style.width='0';
+  if(n>2)$('step-line-2-fill').style.width='100%'; else $('step-line-2-fill').style.width='0';
+
+  if(n===2){
+    setTimeout(initStep2Map,200);
+  }
+}
+
+let step2MapInit=false;
+function initStep2Map(){
+  if(step2MapInit)return;
+  const el=$('map-step2');
+  if(!el||el.offsetHeight===0)return;
+  step2MapInit=true;
+  const m=L.map('map-step2',{zoomControl:false,dragging:true,scrollWheelZoom:false});
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',{attribution:'',maxZoom:18}).addTo(m);
+  m.setView([5.5557,-2.0471],14);
+  const icon=L.divIcon({html:'<div style="width:14px;height:14px;background:#DC2626;border-radius:50%;border:2px solid white;box-shadow:0 0 0 4px rgba(220,38,38,0.3)"></div>',iconSize:[14,14],iconAnchor:[7,7],className:''});
+  L.marker([5.5557,-2.0471],{icon}).addTo(m);
+}
+
+function updateDescCount(ta){
+  $('desc-count').textContent=ta.value.length+'/500';
+}
+
+let anonOn=true;
+function toggleAnon(){
+  anonOn=!anonOn;
+  const toggle=$('anon-toggle');
+  const card=$('anon-card');
+  const phoneWrap=$('phone-input-wrap');
+  const txt=$('anon-text');
+  if(anonOn){
+    toggle.classList.remove('off');
+    card.classList.remove('off');
+    phoneWrap.style.display='none';
+    txt.textContent='Your identity is fully protected. No name or phone number will be linked to this report.';
+  } else {
+    toggle.classList.add('off');
+    card.classList.add('off');
+    phoneWrap.style.display='block';
+    txt.textContent='Your phone number will be linked for follow-up communications only. rCOMSDEP keeps it strictly confidential.';
+  }
+}
+
+function toggleSubmitBtn(){
+  legalChecked=$('legal-confirm').checked;
+  $('btn-submit').disabled=!legalChecked;
+}
+
+function submitReport(){
+  $('btn-submit').style.display='none';
+  const phases=document.createElement('div');
+  phases.className='submit-phases';
+  phases.innerHTML=`
+    <div class="submit-phase active" id="ph1"><div class="submit-spinner"></div>🔐 Encrypting evidence...</div>
+    <div class="submit-phase" id="ph2">☁️ Uploading to rCOMSDEP...</div>
+    <div class="submit-phase" id="ph3">⛓️ Registering proof...</div>
+  `;
+  $('btn-submit').parentElement.appendChild(phases);
+  setTimeout(()=>{
+    $('ph1').style.color='var(--green-med)';$('ph1').querySelector('.submit-spinner')&&($('ph1').querySelector('.submit-spinner').style.display='none');
+    $('ph1').textContent='✅ 🔐 Evidence encrypted';
+    $('ph2').classList.add('active');
+    const bar=document.createElement('div');bar.style='height:4px;background:var(--border);border-radius:4px;overflow:hidden;margin-top:6px';
+    bar.innerHTML='<div class="progress-bar-fill"></div>';
+    $('ph2').appendChild(bar);
+  },800);
+  setTimeout(()=>{
+    $('ph2').style.color='var(--green-med)';
+    $('ph2').innerHTML='✅ ☁️ Uploaded to rCOMSDEP';
+    $('ph3').classList.add('active');
+  },1600);
+  setTimeout(()=>{
+    $('ph3').style.color='var(--green-med)';
+    $('ph3').textContent='✅ ⛓️ Proof registered on blockchain';
+    launchSuccess();
+  },2400);
+}
+
+function launchSuccess(){
+  const ov=$('success-overlay');
+  ov.classList.add('show');
+  setTimeout(spawnConfetti,400);
+}
+
+function spawnConfetti(){
+  const c=$('confetti');
+  const colors=['#C49A2B','#ffffff','#4ade80','#86efac','#fcd34d'];
+  for(let i=0;i<14;i++){
+    const dot=document.createElement('div');
+    dot.className='confetti-dot';
+    const tx=(Math.random()-0.5)*200;
+    const ty=-(Math.random()*250+50);
+    dot.style.cssText=`left:calc(50% + ${(Math.random()-0.5)*60}px);top:50%;background:${colors[i%colors.length]};animation-delay:${Math.random()*0.3}s;--tx:${tx}px;--ty:${ty}px`;
+    c.appendChild(dot);
+  }
+}
+
+function hideSuccess(){
+  $('success-overlay').classList.remove('show');
+}
+
+function resetReport(){
+  $('btn-submit').style.display='block';
+  $('btn-submit').disabled=true;
+  goToStep(1);
+  step2MapInit=false;
+}
+
+// ===== MY REPORTS =====
+function toggleReportDetail(id){
+  const d=$('detail-'+id);
+  if(d){d.classList.toggle('open');}
+}
+
+// ===== GUARDIAN COUNTER =====
+let guardianAnimated=false;
+function startGuardianCounter(){
+  if(guardianAnimated)return;
+  guardianAnimated=true;
+  const target=340;
+  const el=$('guardian-counter');
+  let current=0;
+  const step=target/40;
+  const interval=setInterval(()=>{
+    current=Math.min(current+step,target);
+    el.textContent=Math.floor(current);
+    if(current>=target)clearInterval(interval);
+  },20);
+}
+
+// ===== LEARN =====
+function toggleBreakdown(){
+  const items=$('breakdown-items');
+  const arrow=$('breakdown-arrow');
+  const open=items.style.display==='block';
+  items.style.display=open?'none':'block';
+  arrow.textContent=open?'▸':'▾';
+}
+
+function openVideoModal(){
+  $('video-modal').classList.add('open');
+}
+
+function closeVideoModal(e){
+  if(!e||e.target===$('video-modal')||e.type==='click'&&!e.target.closest('.modal-card')){
+    $('video-modal').classList.remove('open');
+  }
+}
+
+function playVideo(){
+  $('play-btn').textContent='⏸';
+  const fill=$('scrubber-fill');
+  fill.style.width='40%';
+  setTimeout(()=>{fill.style.width='100%';$('play-btn').textContent='▶';},2000);
+}
+
+// ===== ADMIN =====
+function switchAdminView(view){
+  document.querySelectorAll('.admin-view').forEach(v=>v.classList.remove('active'));
+  document.querySelectorAll('.sidebar-item').forEach(s=>s.classList.remove('active'));
+  $('view-'+view).classList.add('active');
+  $('sidebar-'+view).classList.add('active');
+  if(view==='analytics'){setTimeout(initAnalyticsCharts,100);}
+  if(view==='map'){setTimeout(initAdminMap,100);}
+}
+
+// ===== ADMIN CLOCK =====
+function updateAdminClock(){
+  const now=new Date();
+  const h=String(now.getUTCHours()).padStart(2,'0');
+  const m=String(now.getUTCMinutes()).padStart(2,'0');
+  const s=String(now.getUTCSeconds()).padStart(2,'0');
+  const el=$('admin-clock');if(el)el.textContent=`${h}:${m}:${s}`;
+  const dateEl=$('admin-date');
+  if(dateEl){
+    const days=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+    const months=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    dateEl.textContent=`${days[now.getUTCDay()]} ${now.getUTCDate()} ${months[now.getUTCMonth()]} ${now.getUTCFullYear()}`;
+  }
+}
+setInterval(updateAdminClock,1000);
+updateAdminClock();
+
+// Citizen clock (static)
+const citizenTimeEl=$('citizen-time');
+if(citizenTimeEl){
+  const now=new Date();
+  const h=String(now.getHours()).padStart(2,'0');
+  const m=String(now.getMinutes()).padStart(2,'0');
+  citizenTimeEl.textContent=`${h}:${m}`;
+}
+
+// ===== KPI COUNTER ANIMATION =====
+function animateKPIs(){
+  document.querySelectorAll('[data-target]').forEach(el=>{
+    if(el.dataset.animated==='true')return;
+    el.dataset.animated='true';
+    const target=parseInt(el.dataset.target);
+    let current=0;
+    const duration=800;
+    const steps=40;
+    const step=target/steps;
+    const interval=setInterval(()=>{
+      current=Math.min(current+step,target);
+      el.textContent=Math.floor(current).toLocaleString();
+      if(current>=target)clearInterval(interval);
+    },duration/steps);
+  });
+}
+
+// ===== CHARTS =====
+let chartsInited=false;
+let analyticsChartsInited=false;
+let adminMapInited=false;
+
+function initAdminCharts(){
+  if(chartsInited)return;
+  chartsInited=true;
+  animateKPIs();
+
+  // Donut
+  const donutCtx=$('donut-chart');
+  if(donutCtx){
+    new Chart(donutCtx,{
+      type:'doughnut',
+      data:{
+        labels:['Critical','High','Medium','Low'],
+        datasets:[{data:[8,45,112,82],backgroundColor:['#DC2626','#D97706','#F59E0B','#2E7D4F'],borderWidth:0,hoverOffset:4}]
+      },
+      options:{
+        responsive:true,maintainAspectRatio:false,
+        plugins:{
+          legend:{position:'bottom',labels:{font:{family:'DM Sans',size:11},padding:12}},
+          tooltip:{callbacks:{label:ctx=>`${ctx.label}: ${ctx.raw} reports`}}
+        },
+        cutout:'65%'
+      }
+    });
+  }
+
+  // Region bar
+  const regionCtx=$('region-chart');
+  if(regionCtx){
+    new Chart(regionCtx,{
+      type:'bar',
+      data:{
+        labels:['Western','Ashanti','W. North','Upper East','Other'],
+        datasets:[{label:'Reports',data:[98,67,44,23,15],backgroundColor:['#1A5C38','#2E7D4F','#4a9d6b','#6eb58a','#94A3B8'],borderRadius:4,borderSkipped:false}]
+      },
+      options:{
+        indexAxis:'y',responsive:true,maintainAspectRatio:false,
+        plugins:{legend:{display:false}},
+        scales:{x:{grid:{display:false},ticks:{font:{family:'DM Sans',size:11}}},y:{grid:{display:false},ticks:{font:{family:'DM Sans',size:11}}}}
+      }
+    });
+  }
+}
+
+function initAnalyticsCharts(){
+  if(analyticsChartsInited)return;
+  analyticsChartsInited=true;
+
+  // Volume line
+  const volCtx=$('volume-chart');
+  if(volCtx){
+    const labels=['Jun','Jul','Aug','Sep','Oct','Nov','Dec','Jan','Feb','Mar','Apr','May'];
+    new Chart(volCtx,{
+      type:'line',
+      data:{
+        labels,
+        datasets:[
+          {label:'Total Reports',data:[45,52,61,78,89,103,118,134,156,189,221,247],borderColor:'#2E7D4F',backgroundColor:'rgba(46,125,79,0.08)',tension:0.4,fill:true,pointRadius:3,borderWidth:2.5},
+          {label:'Verified',data:[28,35,42,51,60,78,89,103,121,148,172,189],borderColor:var_gold='#C49A2B',backgroundColor:'rgba(196,154,43,0.05)',tension:0.4,fill:true,pointRadius:3,borderWidth:2,borderDash:[5,5]}
+        ]
+      },
+      options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{font:{family:'DM Sans',size:11}}}},scales:{x:{grid:{color:'rgba(0,0,0,0.04)'},ticks:{font:{family:'DM Sans',size:10}}},y:{grid:{color:'rgba(0,0,0,0.04)'},ticks:{font:{family:'DM Sans',size:10}}}}}
+    });
+  }
+
+  // Violations bar
+  const vioCtx=$('violations-chart');
+  if(vioCtx){
+    new Chart(vioCtx,{
+      type:'bar',
+      data:{
+        labels:['River Contam.','Illegal Excav.','Chemical Dump','Forest Destr.','Unlicensed Mach.','Other'],
+        datasets:[{data:[67,58,44,38,25,15],backgroundColor:'#1A5C38',borderRadius:4,hoverBackgroundColor:'#2E7D4F'}]
+      },
+      options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{grid:{color:'rgba(0,0,0,0.04)'},ticks:{font:{family:'DM Sans',size:10}}},y:{grid:{display:false},ticks:{font:{family:'DM Sans',size:10}}}}}
+    });
+  }
+
+  // Region donut
+  const rDonut=$('region-donut');
+  if(rDonut){
+    new Chart(rDonut,{
+      type:'doughnut',
+      data:{labels:['Western','Ashanti','W. North','Upper East','Other'],datasets:[{data:[98,67,44,23,15],backgroundColor:['#1A5C38','#2E7D4F','#C49A2B','#D97706','#94A3B8'],borderWidth:0}]},
+      options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{font:{family:'DM Sans',size:10},padding:8}}},cutout:'60%'}
+    });
+  }
+
+  // Triage bar
+  const triCtx=$('triage-chart');
+  if(triCtx){
+    new Chart(triCtx,{
+      type:'bar',
+      data:{
+        labels:['Critical','High','Medium','Low'],
+        datasets:[{data:[6.2,14.8,22.1,38.4],backgroundColor:['#DC2626','#D97706','#F59E0B','#2E7D4F'],borderRadius:4}]
+      },
+      options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},annotation:{annotations:{line1:{type:'line',yMin:24,yMax:24,borderColor:'#DC2626',borderWidth:1,borderDash:[6,4]}}}},scales:{x:{grid:{display:false},ticks:{font:{family:'DM Sans',size:10}}},y:{ticks:{font:{family:'DM Sans',size:10}},grid:{color:'rgba(0,0,0,0.04)'}}}}
+    });
+  }
+
+  // Growth area
+  const growCtx=$('growth-chart');
+  if(growCtx){
+    new Chart(growCtx,{
+      type:'line',
+      data:{
+        labels:['Nov','Dec','Jan','Feb','Mar','Apr','May'],
+        datasets:[{data:[312,589,981,1450,2012,2780,3841],borderColor:'#2E7D4F',backgroundColor:'rgba(46,125,79,0.12)',tension:0.4,fill:true,pointRadius:3,borderWidth:2.5}]
+      },
+      options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{grid:{display:false},ticks:{font:{family:'DM Sans',size:10}}},y:{grid:{color:'rgba(0,0,0,0.04)'},ticks:{font:{family:'DM Sans',size:10},callback:v=>v>=1000?Math.floor(v/1000)+'k':v}}}}
+    });
+  }
+}
+
+// ===== ADMIN MAP =====
+let adminMapObj=null;
+function initAdminMap(){
+  if(adminMapObj)return;
+  const el=$('admin-map');
+  if(!el||el.offsetHeight<100)return;
+  adminMapObj=L.map('admin-map',{zoomControl:true,scrollWheelZoom:true});
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',{attribution:'© OpenStreetMap, © CartoDB',maxZoom:18}).addTo(adminMapObj);
+  adminMapObj.setView([7.2,-1.4],7.5);
+
+  const markers=[
+    {id:'438',lat:6.2009,lng:-1.6643,color:'#DC2626',sev:'CRITICAL',title:'Illegal Excavator — Birim River',loc:'Obuasi, Ashanti',status:'UNDER REVIEW',reporter:'Anonymous',pulse:true},
+    {id:'441',lat:5.5557,lng:-2.0471,color:'#D97706',sev:'HIGH',title:'Chemical Dumping — Pra River',loc:'Tarkwa, Western',status:'ESCALATED',reporter:'Akosua M.'},
+    {id:'435',lat:5.5386,lng:-1.9956,color:'#D97706',sev:'HIGH',title:'Mercury Discharge — Bogoso Stream',loc:'Bogoso, Western',status:'VERIFIED',reporter:'Yaw K.'},
+    {id:'429',lat:5.3,lng:-2.35,color:'#F59E0B',sev:'MEDIUM',title:'Unlicensed Dredger — River Ankobra',loc:'Ankobra Valley',status:'RECEIVED',reporter:'Anonymous'},
+    {id:'421',lat:5.4333,lng:-2.1333,color:'#2E7D4F',sev:'LOW',title:'Land Clearing — Forest Buffer',loc:'Prestea, Western',status:'CLOSED',reporter:'Fatima I.'},
+  ];
+
+  markers.forEach(m=>{
+    const pulse=m.pulse?`animation:mapPulse 1.5s ease-in-out infinite;`:'';
+    const html=`<div style="width:18px;height:18px;background:${m.color};border-radius:50%;border:2.5px solid white;box-shadow:0 2px 8px rgba(0,0,0,0.4);${pulse}"></div>`;
+    const icon=L.divIcon({html,iconSize:[18,18],iconAnchor:[9,9],className:''});
+    const marker=L.marker([m.lat,m.lng],{icon});
+    marker.addTo(adminMapObj);
+    marker.bindPopup(`<div style="font-family:'DM Sans',sans-serif;min-width:200px;padding:4px">
+      <div style="font-family:'JetBrains Mono',monospace;font-size:11px;color:#94A3B8;margin-bottom:4px">RPT-2026-00${m.id}</div>
+      <div style="font-size:13px;font-weight:700;color:#1E293B;margin-bottom:4px">${m.title}</div>
+      <div style="font-size:11px;color:#64748B;margin-bottom:4px">📍 ${m.loc} · ${m.reporter}</div>
+      <span style="background:${m.sev==='CRITICAL'?'#FEF2F2':m.sev==='HIGH'?'#FFFBEB':'#F2FAF5'};color:${m.sev==='CRITICAL'?'#DC2626':m.sev==='HIGH'?'#D97706':'#2E7D4F'};font-size:10px;font-weight:700;padding:2px 8px;border-radius:10px;margin-right:6px">${m.sev}</span>
+      <span style="font-size:10px;color:#64748B">${m.status}</span>
+      <div style="margin-top:8px"><a href="#" onclick="closeAllPopups();switchAdminView('reports');return false;" style="font-size:11px;font-weight:700;color:#1A5C38">Open Full Report →</a></div>
+    </div>`,{maxWidth:240});
+  });
+
+  const style=document.createElement('style');
+  style.textContent='@keyframes mapPulse{0%,100%{box-shadow:0 0 0 0 rgba(220,38,38,0.5)}50%{box-shadow:0 0 0 10px rgba(220,38,38,0)}}';
+  document.head.appendChild(style);
+}
+
+function closeAllPopups(){if(adminMapObj)adminMapObj.closePopup();}
+
+// ===== SLIDE PANEL =====
+const reportData={
+  '438':{id:'RPT-2026-00438',status:'pill-review',statusTxt:'UNDER REVIEW',loc:'Birim River, Obuasi',coords:'6.2009°N, 1.6643°W',reporter:'Anonymous',type:'🏗️ Illegal Excavation',mapLat:6.2009,mapLng:-1.6643},
+  '441':{id:'RPT-2026-00441',status:'pill-escalated',statusTxt:'ESCALATED',loc:'Pra River, Tarkwa',coords:'5.5557°N, 2.0471°W',reporter:'Akosua M.',type:'☠️ Chemical Dumping',mapLat:5.5557,mapLng:-2.0471},
+  '435':{id:'RPT-2026-00435',status:'pill-verified',statusTxt:'VERIFIED',loc:'Bogoso Stream, Bogoso',coords:'5.5386°N, 1.9956°W',reporter:'Yaw K.',type:'💧 Mercury Discharge',mapLat:5.5386,mapLng:-1.9956},
+  '429':{id:'RPT-2026-00429',status:'pill-received',statusTxt:'RECEIVED',loc:'River Ankobra',coords:'5.3000°N, 2.3500°W',reporter:'Anonymous',type:'⚙️ Unlicensed Dredger',mapLat:5.3,mapLng:-2.35},
+  '421':{id:'RPT-2026-00421',status:'pill-closed',statusTxt:'CLOSED',loc:'Forest Buffer, Prestea',coords:'5.4333°N, 2.1333°W',reporter:'Fatima I.',type:'🌳 Land Clearing / Forest Destruction',mapLat:5.4333,mapLng:-2.1333}
+};
+let panelMapObj=null;
+
+function openSlidePanel(id){
+  const d=reportData[id];
+  if(!d)return;
+  $('panel-report-id').textContent=d.id;
+  $('panel-severity-badge').innerHTML=`<span class="pill ${d.status}">${d.statusTxt}</span>`;
+  $('panel-reporter').textContent=d.reporter;
+  $('panel-location').textContent=d.loc;
+  $('panel-coords').textContent=d.coords;
+  $('panel-type-chips').innerHTML=`<span class="type-chip" style="font-size:12px;padding:4px 10px">${d.type}</span>`;
+  $('panel-verify-result').classList.remove('show');
+  $('panel-verify-btn').style.display='flex';
+
+  $('panel-overlay').classList.add('open');
+  $('slide-panel').classList.add('open');
+
+  setTimeout(()=>{
+    if(panelMapObj){panelMapObj.remove();panelMapObj=null;}
+    const mapEl=$('map-panel');
+    if(mapEl){
+      panelMapObj=L.map('map-panel',{zoomControl:false,dragging:false,scrollWheelZoom:false});
+      L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',{attribution:'',maxZoom:18}).addTo(panelMapObj);
+      panelMapObj.setView([d.mapLat,d.mapLng],13);
+      const icon=L.divIcon({html:'<div style="width:14px;height:14px;background:#DC2626;border-radius:50%;border:2px solid white;box-shadow:0 0 0 4px rgba(220,38,38,0.3)"></div>',iconSize:[14,14],iconAnchor:[7,7],className:''});
+      L.marker([d.mapLat,d.mapLng],{icon}).addTo(panelMapObj);
+    }
+  },300);
+}
+
+function closeSlidePanel(){
+  $('panel-overlay').classList.remove('open');
+  $('slide-panel').classList.remove('open');
+}
+
+function runPanelVerification(){
+  const btn=$('panel-verify-btn');
+  btn.innerHTML='<div class="submit-spinner"></div> Verifying...';
+  btn.disabled=true;
+  setTimeout(()=>{
+    btn.style.display='none';
+    $('panel-verify-result').classList.add('show');
+  },1500);
+}
+
+function selectPriority(el){
+  document.querySelectorAll('.priority-opt').forEach(o=>o.classList.remove('selected'));
+  el.classList.add('selected');
+}
+
+// ===== BULK ACTIONS =====
+function toggleAllCheckboxes(master){
+  document.querySelectorAll('.row-checkbox').forEach(cb=>cb.checked=master.checked);
+  updateBulkBar();
+}
+
+function updateBulkBar(){
+  const checked=document.querySelectorAll('.row-checkbox:checked').length;
+  const bar=$('bulk-bar');
+  if(checked>0){
+    bar.classList.add('show');
+    $('bulk-count').textContent=`${checked} report${checked>1?'s':''} selected`;
+  } else {
+    bar.classList.remove('show');
+  }
+}
+
+// ===== HASH VERIFICATION =====
+function runHashVerification(){
+  const btn=$('verify-main-btn');
+  btn.innerHTML='<div class="submit-spinner"></div> Computing...';
+  btn.disabled=true;
+  setTimeout(()=>{
+    btn.innerHTML='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg> VERIFY INTEGRITY';
+    btn.disabled=false;
+    const card=$('hash-result-card');
+    card.style.animation='none';
+    setTimeout(()=>{card.style.animation='';},10);
+    showToast('✅ Integrity verified — evidence unaltered','success');
+  },1600);
+}
+
+// ===== COOPERATIVE DETAILS =====
+function openCoopDetail(name){
+  const modal=$('coop-modal');
+  const content=$('coop-detail-content');
+  modal.style.display='block';
+
+  if(name==='prestea'||name==='tarkwa'||name==='obuasi'){
+    const scores=name==='prestea'?[100,100,100,60]:[name==='tarkwa'?[100,93,95,50]:[85,70,72,40]][0]||[85,70,72,40];
+    const cats=['Zero violations in zone','Mercury-free logs submitted','rCOMSDEP training attendance','Community engagement activities'];
+    const maxes=[30,30,25,15];
+    const grade=name==='prestea'?'A+':name==='tarkwa'?'A':'B';
+    const total=name==='prestea'?94:name==='tarkwa'?87:72;
+    const coopName=name==='prestea'?'Prestea Community Mining':name==='tarkwa'?'Tarkwa Gold Cooperative':'Obuasi Miners United';
+    let html=`<div style="background:white;border-radius:14px;padding:20px;box-shadow:var(--shadow-sm);margin-top:8px">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+        <div style="font-family:'Playfair Display',serif;font-size:18px;font-weight:700;color:var(--slate)">${coopName}</div>
+        <div style="display:flex;align-items:center;gap:8px"><span class="pill grade-${grade.replace('+','-plus')}">${grade}</span><span style="font-size:20px;font-weight:800;color:var(--green-dark)">${total}/100</span></div>
+      </div>`;
+    cats.forEach((cat,i)=>{
+      const pct=scores[i]||60;
+      const actual=Math.round(maxes[i]*pct/100);
+      html+=`<div class="coop-score-bar-wrap"><div class="coop-score-bar-label"><span>${cat}</span><span>${actual}/${maxes[i]}</span></div><div class="coop-bar-bg"><div class="coop-bar-fill good" style="width:${pct}%"></div></div></div>`;
+    });
+    html+=`<div style="margin-top:14px;font-size:13px;font-weight:700;color:var(--green-dark);margin-bottom:8px">Benefits Unlocked</div><ul class="benefits-list" style="list-style:none;padding:0">
+      <li>✅ Priority equipment rental access</li>
+      <li>✅ Priority geological survey booking</li>
+      <li>✅ Fast-track permit renewal (next cycle)</li>
+      <li>✅ Featured on rCOMSDEP Public Showcase</li>
+    </ul>
+    <button onclick="$('coop-modal').style.display='none'" style="margin-top:12px;padding:10px 20px;background:var(--surface);border:1px solid var(--border);border-radius:8px;font-family:'DM Sans',sans-serif;cursor:pointer;font-size:13px">Close ✕</button></div>`;
+    content.innerHTML=html;
+  } else if(name==='bibiani'){
+    content.innerHTML=`<div style="background:white;border-radius:14px;padding:20px;box-shadow:var(--shadow-sm);margin-top:8px">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+        <div style="font-family:'Playfair Display',serif;font-size:18px;font-weight:700;color:var(--danger)">🚨 Bibiani Cooperative</div>
+        <div style="display:flex;align-items:center;gap:8px"><span class="pill grade-D">D</span><span style="font-size:20px;font-weight:800;color:var(--danger)">45/100</span></div>
+      </div>
+      <div class="coop-score-bar-wrap"><div class="coop-score-bar-label"><span>Zero violations in zone</span><span>3/30</span></div><div class="coop-bar-bg"><div class="coop-bar-fill bad" style="width:10%"></div></div></div>
+      <div class="coop-score-bar-wrap"><div class="coop-score-bar-label"><span>Mercury-free logs submitted</span><span>12/30</span></div><div class="coop-bar-bg"><div class="coop-bar-fill bad" style="width:40%"></div></div></div>
+      <div class="coop-score-bar-wrap"><div class="coop-score-bar-label"><span>rCOMSDEP training attendance</span><span>8/25</span></div><div class="coop-bar-bg"><div class="coop-bar-fill bad" style="width:32%"></div></div></div>
+      <div class="coop-score-bar-wrap"><div class="coop-score-bar-label"><span>Community engagement</span><span>2/15</span></div><div class="coop-bar-bg"><div class="coop-bar-fill bad" style="width:13%"></div></div></div>
+      <div class="risk-alert"><div class="risk-alert-title">🚨 Licence Suspension Risk</div><div class="risk-alert-text">This cooperative is at risk of licence suspension. 7 violation reports recorded near their concession in the last 30 days. Corrective action required by 15 June 2026.</div></div>
+      <div style="display:flex;gap:8px;margin-top:10px">
+        <button class="panel-btn amber-btn" style="flex:1" onclick="showToast('Warning letter sent to Bibiani Cooperative','amber')">Send Warning Letter</button>
+        <button class="panel-btn slate-btn" style="flex:1" onclick="showToast('Inspection scheduled for 28 May 2026','success')">Schedule Inspection</button>
+      </div>
+      <button class="panel-btn red-btn" style="width:100%;margin-top:8px" onclick="showToast('⚠️ Suspension process initiated. Requires Director approval.','danger')">Suspend Licence — Requires Confirmation</button>
+      <button onclick="$('coop-modal').style.display='none'" style="margin-top:10px;padding:10px 20px;background:var(--surface);border:1px solid var(--border);border-radius:8px;font-family:'DM Sans',sans-serif;cursor:pointer;font-size:13px;width:100%">Close ✕</button>
+    </div>`;
+  } else {
+    content.innerHTML=`<div style="padding:20px;text-align:center;color:var(--slate-light)">Select a cooperative to view details.</div>`;
+  }
+  modal.scrollIntoView({behavior:'smooth'});
+}
+
+// ===== ANALYTICS TIME TABS =====
+function setTimeTab(el){
+  document.querySelectorAll('.time-tab').forEach(t=>t.classList.remove('active'));
+  el.classList.add('active');
+  showToast('Filtering analytics for '+el.textContent,'amber');
+}
+
+// ===== TOAST =====
+function showToast(message,type='success'){
+  const container=$('toast-container');
+  const toast=document.createElement('div');
+  toast.className=`toast ${type}`;
+  const icons={success:'✅',amber:'⏳',danger:'❌'};
+  toast.innerHTML=`<span>${icons[type]||'ℹ️'}</span><span>${message}</span>`;
+  container.appendChild(toast);
+  requestAnimationFrame(()=>{
+    requestAnimationFrame(()=>{toast.classList.add('show')});
+  });
+  setTimeout(()=>{
+    toast.classList.remove('show');
+    setTimeout(()=>toast.remove(),350);
+  },3200);
+}
+
+// ===== ESC KEY =====
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){
+    closeSlidePanel();
+    $('video-modal').classList.remove('open');
+    const cm=$('coop-modal');if(cm)cm.style.display='none';
+  }
+});
+
+// ===== INIT =====
+document.addEventListener('DOMContentLoaded',()=>{
+  lucide.createIcons();
+  // Filter chips
+  document.querySelectorAll('.filter-chip').forEach(chip=>{
+    chip.addEventListener('click',function(){
+      this.closest('.status-filter-row').querySelectorAll('.filter-chip').forEach(c=>c.classList.remove('active'));
+      this.classList.add('active');
+    });
+  });
+});
+
+// Admin view already active, init when switching
+const overviewObs=new MutationObserver(()=>{
+  if($('view-overview')&&$('view-overview').classList.contains('active')){
+    setTimeout(initAdminCharts,150);
+  }
+});
+const adminSurface=$('admin-surface');
+if(adminSurface)overviewObs.observe($('view-overview'),{attributes:true,attributeFilter:['class']});
+</script>
+</body>
+</html>
